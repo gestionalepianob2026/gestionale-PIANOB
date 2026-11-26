@@ -73,7 +73,10 @@ export async function POST(request: Request) {
             qtaDopo = tipo === "CARICO" ? qtaPrima + q : Math.max(0, qtaPrima - q);
           }
 
-          if (qtaDopo === qtaPrima) continue; // nessun effetto reale
+          // Rettifica uguale alla giacenza: nessun effetto reale. Uno SCARICO a
+          // giacenza già zero invece si registra comunque (è consumo reale, come
+          // fanno lo scarico da messaggio e il bot Telegram): le statistiche lo contano.
+          if (tipo === "RETTIFICA" && qtaDopo === qtaPrima) continue;
 
           ops.push({
             productId: r.productId,

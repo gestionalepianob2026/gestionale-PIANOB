@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fmtNum, type ProductDTO } from "@/lib/format";
+import { fmtNum, fmtQta, type ProductDTO } from "@/lib/format";
 import { ProductPicker } from "@/components/ProductPicker";
 import {
   IconCamera,
@@ -17,36 +17,63 @@ import {
 } from "@/components/icons";
 
 type Candidato = { id: string; prodotto: string; quantita: number };
+type Fonte = "memoria" | "nome" | "ai" | "simile" | "nessuno" | "manuale";
 type Riga = {
   prodotto: string;
+  testoOriginale: string;
+  codice: string | null;
   categoria: string;
+  tipologia: string;
   fornitore: string;
   prezzoUnit: string;
   ivaRate: string;
   quantita: string;
   um: string;
+  fattore: string; // pezzi di magazzino per 1 unità del documento
+  pezziPerConfezione: number | null;
   dubbia: boolean;
   nota: string | null;
   productId: string | null; // articolo esistente da caricare (null = nuovo articolo)
-  certo: boolean; // abbinamento sicuro (alias/nome identico) o solo proposto
+  certo: boolean; // abbinamento sicuro o confermato dall'utente
+  fonte: Fonte;
+  confidenza: number;
+  motivo: string | null;
+  nuovoConfermato: boolean; // l'utente ha scelto di creare un articolo nuovo
   candidati: Candidato[];
 };
 type Meta = { numero: string; fornitore: string; data: string };
 
 const empty = (): Riga => ({
   prodotto: "",
-  categoria: "Altro",
+  testoOriginale: "",
+  codice: null,
+  categoria: "",
+  tipologia: "",
   fornitore: "",
   prezzoUnit: "",
   ivaRate: "22",
   quantita: "1",
   um: "",
+  fattore: "1",
+  pezziPerConfezione: null,
   dubbia: false,
   nota: null,
   productId: null,
   certo: true,
+  fonte: "manuale",
+  confidenza: 0,
+  motivo: null,
+  nuovoConfermato: true,
   candidati: [],
 });
+
+/** Riga che aspetta una decisione dell'utente prima del salvataggio. */
+function daDecidere(r: Riga) {
+  if (!r.prodotto.trim()) return false;
+  if (r.productId) return !r.certo;
+  // nuovo articolo ma con candidati simili: potrebbe essere un doppione
+  return !r.nuovoConfermato && r.candidati.length > 0;
+}
 
 const inputCls =
   "w-full rounded-[9px] border border-line bg-tint px-3 py-2 text-[13.5px] text-ink outline-none transition focus:border-ink/30 focus:bg-white tabular-nums";
@@ -95,6 +122,12 @@ async function comprimiImmagine(f: File): Promise<File> {
   }
 }
 
+function nuovoInvio() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function numOr(v: string, def: number) {
   const n = Number(v.replace(",", "."));
   return Number.isFinite(n) ? n : def;
@@ -102,10 +135,12 @@ function numOr(v: string, def: number) {
 
 export function ScanClient({
   categorie,
+  sottocategorie,
   products,
   aiEnabled,
 }: {
   categorie: string[];
+  sottocategorie: Record<string, string[]>;
   products: ProductDTO[];
   aiEnabled: boolean;
 }) {
@@ -123,6 +158,7 @@ export function ScanClient({
   const [righe, setRighe] = useState<Riga[] | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
+  const [invio, setInvio] = useState(nuovoInvio);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
@@ -163,7 +199,7 @@ export function ScanClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error ?? "Errore durante l'analisi");
-        if (data.code === "NO_API_KEY") setRighe([empty()]); // inserimento manuale
+        if (data.code === "NO_API_KEY") setRighe([{ ...empty(), categoria: categorie[0] ?? "" }]); // inserimento manuale
         return;
       }
       setFonte(data.fonte ?? "ai");
@@ -175,22 +211,34 @@ export function ScanClient({
       });
       const lette: Riga[] = (data.righe ?? []).map((r: Record<string, unknown>) => {
         const match = r.match as { id: string; certo: boolean } | null;
+        const fonte = (r.fonte as Fonte) ?? "nessuno";
+        const candidati = (r.candidati as Candidato[]) ?? [];
         return {
           prodotto: String(r.prodotto ?? ""),
-          categoria: String(r.categoria ?? "Altro"),
+          testoOriginale: String(r.testoOriginale ?? r.prodotto ?? ""),
+          codice: (r.codice as string | null) ?? null,
+          categoria: String(r.categoria ?? ""),
+          tipologia: String(r.tipologia ?? ""),
           fornitore: String(r.fornitore ?? data.fornitore ?? ""),
           prezzoUnit: r.prezzoUnit ? String(r.prezzoUnit).replace(".", ",") : "",
           ivaRate: String(r.ivaRate ?? "22"),
           quantita: String(r.quantita ?? "1").replace(".", ","),
           um: String(r.um ?? ""),
+          fattore: String(r.fattore ?? "1").replace(".", ","),
+          pezziPerConfezione: typeof r.pezziPerConfezione === "number" ? r.pezziPerConfezione : null,
           dubbia: r.dubbia === true,
           nota: (r.nota as string | null) ?? null,
           productId: match?.id ?? null,
           certo: match?.certo ?? true,
-          candidati: (r.candidati as Candidato[]) ?? [],
+          fonte,
+          confidenza: Number(r.confidenza) || 0,
+          motivo: (r.motivo as string | null) ?? null,
+          // l'AI ha escluso tutti i candidati con sicurezza → nuovo senza chiedere
+          nuovoConfermato: !match && (candidati.length === 0 || (fonte === "nessuno" && Number(r.confidenza) >= 0.85)),
+          candidati,
         };
       });
-      setRighe(lette.length ? lette : [empty()]);
+      setRighe(lette.length ? lette : [{ ...empty(), categoria: categorie[0] ?? "" }]);
       if (lette.length === 0)
         setError("Nessuna riga rilevata. Aggiungile a mano o riprova con una foto più nitida.");
     } catch {
@@ -208,6 +256,7 @@ export function ScanClient({
   }
 
   function reset() {
+    setInvio(nuovoInvio());
     setFiles([]);
     setPreviews({});
     setRighe(null);
@@ -219,6 +268,7 @@ export function ScanClient({
   }
 
   const valide = (righe ?? []).filter((r) => r.prodotto.trim() && numOr(r.quantita, 0) > 0);
+  const inSospeso = valide.filter(daDecidere);
   const nAgg = valide.filter((r) => r.productId).length;
   const nNuovi = valide.length - nAgg;
   const totale = valide.reduce(
@@ -231,6 +281,12 @@ export function ScanClient({
       setError("Aggiungi almeno un prodotto con quantità.");
       return;
     }
+    if (inSospeso.length > 0) {
+      setError(
+        `${inSospeso.length === 1 ? "Una riga aspetta" : `${inSospeso.length} righe aspettano`} la tua conferma (in giallo): scegli l'articolo giusto o “Crea come nuovo”.`,
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -238,12 +294,17 @@ export function ScanClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          invio,
           numero: meta.numero || null,
           fornitore: meta.fornitore || null,
           data: meta.data || null,
           righe: valide.map((r) => ({
             prodotto: r.prodotto,
-            categoria: r.categoria,
+            testoOriginale: r.testoOriginale || null,
+            codice: r.codice,
+            categoria: r.categoria || categorie[0] || "CUCINA",
+            tipologia: r.tipologia || null,
+            fattore: Math.max(0.001, numOr(r.fattore, 1)),
             fornitore: r.fornitore || null,
             prezzoUnit: numOr(r.prezzoUnit, 0),
             ivaRate: numOr(r.ivaRate, 22),
@@ -433,24 +494,55 @@ export function ScanClient({
             ))}
           </datalist>
 
+          {inSospeso.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warnbg/70 px-4 py-3 text-[12.5px] text-[#92400e]">
+              <IconAlert width={16} height={16} className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                <b>{inSospeso.length}</b> {inSospeso.length === 1 ? "riga da confermare" : "righe da confermare"}: controlla
+                l&apos;articolo proposto (in giallo) prima di caricare.
+              </span>
+              <button
+                onClick={() =>
+                  setRighe((rs) =>
+                    rs!.map((r) => (daDecidere(r) ? (r.productId ? { ...r, certo: true } : { ...r, nuovoConfermato: true }) : r)),
+                  )
+                }
+                className="rounded-lg border border-warn/40 bg-white px-3 py-1.5 text-[12px] font-semibold text-[#92400e] hover:bg-warnbg"
+              >
+                Accetta tutte le proposte
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3">
             {righe.map((r, i) => {
               const prod = r.productId ? byId.get(r.productId) : undefined;
               const q = numOr(r.quantita, 0);
+              const fatt = Math.max(0.001, numOr(r.fattore, 1));
+              const pezzi = Math.round(q * fatt * 1000) / 1000;
+              const sospesa = daDecidere(r);
+              const subs = sottocategorie[r.categoria] ?? [];
               return (
                 <div
                   key={i}
                   className={`rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] ${
-                    r.dubbia ? "border-warn/60" : "border-line"
+                    sospesa ? "border-warn ring-2 ring-warn/20" : r.dubbia ? "border-warn/60" : "border-line"
                   }`}
                 >
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold tracking-wide text-muted2">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-[11px] font-semibold tracking-wide text-muted2">
                       RIGA {i + 1}
+                      {r.testoOriginale && r.testoOriginale !== r.prodotto ? (
+                        <span className="ml-2 font-normal normal-case tracking-normal" title="Come è scritto sul documento">
+                          “{r.testoOriginale}”{r.codice ? ` · cod. ${r.codice}` : ""}
+                        </span>
+                      ) : r.codice ? (
+                        <span className="ml-2 font-normal tracking-normal">cod. {r.codice}</span>
+                      ) : null}
                     </span>
                     <button
                       onClick={() => removeRiga(i)}
-                      className="flex items-center gap-1 text-[12px] font-medium text-danger hover:underline"
+                      className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-danger hover:underline"
                     >
                       <IconTrash width={14} height={14} /> Rimuovi
                     </button>
@@ -475,33 +567,66 @@ export function ScanClient({
                     />
 
                     {/* Abbinamento al magazzino */}
-                    <div className="rounded-xl bg-tint px-3 py-2.5">
+                    <div className={`rounded-xl px-3 py-2.5 ${sospesa ? "bg-warnbg/60" : "bg-tint"}`}>
                       {prod ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                              r.certo ? "bg-ok/10 text-ok" : "bg-warnbg text-warn"
+                              r.certo ? "bg-ok/10 text-ok" : "bg-warn/15 text-[#92400e]"
                             }`}
                           >
-                            {r.certo ? "ARTICOLO IN MAGAZZINO" : "DA CONFERMARE"}
+                            {!r.certo
+                              ? "DA CONFERMARE"
+                              : r.fonte === "memoria"
+                                ? "RICONOSCIUTO"
+                                : r.fonte === "ai"
+                                  ? "RICONOSCIUTO DALL'AI"
+                                  : "IN MAGAZZINO"}
                           </span>
                           <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                             {prod.prodotto}
                           </span>
                           <span className="text-[12px] tabular-nums text-muted2">
-                            {fmtNum(prod.quantita)} → {fmtNum(prod.quantita + q)}
+                            {fmtNum(prod.quantita)} → {fmtQta(Math.round((prod.quantita + pezzi) * 1000) / 1000, prod.unita)}
                           </span>
                         </div>
                       ) : (
-                        <span className="rounded-full bg-line2 px-2 py-0.5 text-[10.5px] font-semibold text-muted">
-                          NUOVO ARTICOLO
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                            sospesa ? "bg-warn/15 text-[#92400e]" : "bg-line2 text-muted"
+                          }`}
+                        >
+                          {sospesa ? "NUOVO ARTICOLO? CONTROLLA I SIMILI" : "NUOVO ARTICOLO"}
                         </span>
                       )}
+                      {r.motivo && (r.fonte === "ai" || r.fonte === "nessuno" || r.fonte === "memoria" || r.fonte === "simile") && (
+                        <p className="mt-1.5 text-[11.5px] text-muted2">
+                          {r.fonte === "ai" && r.confidenza > 0 ? `${Math.round(r.confidenza * 100)}% · ` : ""}
+                          {r.motivo}
+                        </p>
+                      )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {r.candidati.slice(0, 3).map((c) => (
+                        {prod && !r.certo && (
+                          <button
+                            onClick={() => setRiga(i, { certo: true })}
+                            className="flex items-center gap-1 rounded-lg bg-ink px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-ink/85"
+                          >
+                            <IconCheck width={13} height={13} /> Sì, è questo
+                          </button>
+                        )}
+                        {r.candidati.slice(0, 4).map((c) => (
                           <button
                             key={c.id}
-                            onClick={() => setRiga(i, { productId: c.id, certo: true })}
+                            onClick={() =>
+                              setRiga(i, {
+                                productId: c.id,
+                                certo: true,
+                                candidati: [
+                                  ...(r.productId && prod ? [{ id: prod.id, prodotto: prod.prodotto, quantita: prod.quantita }] : []),
+                                  ...r.candidati.filter((x) => x.id !== c.id),
+                                ],
+                              })
+                            }
                             className="max-w-full truncate rounded-lg border border-line bg-white px-2 py-1 text-[11.5px] font-medium text-slate transition hover:border-ink/30"
                             title={`Usa: ${c.prodotto}`}
                           >
@@ -512,11 +637,21 @@ export function ScanClient({
                           onClick={() => setPickerFor(i)}
                           className="rounded-lg border border-line bg-white px-2 py-1 text-[11.5px] font-semibold text-muted transition hover:border-ink/30 hover:text-ink"
                         >
-                          {prod ? "Cambia articolo" : "Cerca in magazzino"}
+                          {prod ? "Cerca un altro" : "Cerca in magazzino"}
                         </button>
-                        {prod && (
+                        {(prod || sospesa) && (
                           <button
-                            onClick={() => setRiga(i, { productId: null, certo: true })}
+                            onClick={() =>
+                              setRiga(i, {
+                                productId: null,
+                                certo: true,
+                                nuovoConfermato: true,
+                                candidati:
+                                  prod && !r.candidati.some((c) => c.id === prod.id)
+                                    ? [{ id: prod.id, prodotto: prod.prodotto, quantita: prod.quantita }, ...r.candidati]
+                                    : r.candidati,
+                              })
+                            }
                             className="rounded-lg px-2 py-1 text-[11.5px] font-medium text-muted2 hover:text-danger"
                           >
                             Crea come nuovo
@@ -526,14 +661,34 @@ export function ScanClient({
                     </div>
 
                     {!prod && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <input
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <select
                           value={r.categoria}
-                          onChange={(e) => setRiga(i, { categoria: e.target.value })}
-                          placeholder="Categoria"
-                          list="scan-cats"
+                          onChange={(e) => setRiga(i, { categoria: e.target.value, tipologia: "" })}
+                          className={inputCls}
+                          aria-label="Categoria"
+                        >
+                          {!categorie.includes(r.categoria) && (
+                            <option value={r.categoria}>{r.categoria || "Categoria…"}</option>
+                          )}
+                          {categorie.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          value={r.tipologia}
+                          onChange={(e) => setRiga(i, { tipologia: e.target.value })}
+                          placeholder="Sottocategoria"
+                          list={`scan-subs-${i}`}
                           className={inputCls}
                         />
+                        <datalist id={`scan-subs-${i}`}>
+                          {subs.map((s) => (
+                            <option key={s} value={s} />
+                          ))}
+                        </datalist>
                         <input
                           value={r.fornitore}
                           onChange={(e) => setRiga(i, { fornitore: e.target.value })}
@@ -543,7 +698,7 @@ export function ScanClient({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-5 gap-2.5">
                       <LabeledMini label="Quantità">
                         <input
                           inputMode="decimal"
@@ -558,6 +713,15 @@ export function ScanClient({
                           onChange={(e) => setRiga(i, { um: e.target.value })}
                           className={inputCls}
                           placeholder="PZ"
+                        />
+                      </LabeledMini>
+                      <LabeledMini label="Pezzi per unità">
+                        <input
+                          inputMode="decimal"
+                          value={r.fattore}
+                          onChange={(e) => setRiga(i, { fattore: e.target.value })}
+                          className={`${inputCls} ${fatt !== 1 ? "!border-ink/30 !bg-white font-semibold" : ""}`}
+                          title="Quanti pezzi del magazzino ci sono in 1 unità del documento (es. cartone da 6 → 6)"
                         />
                       </LabeledMini>
                       <LabeledMini label="Prezzo netto €">
@@ -578,12 +742,32 @@ export function ScanClient({
                         />
                       </LabeledMini>
                     </div>
+                    {(fatt !== 1 || (r.pezziPerConfezione && r.pezziPerConfezione !== fatt)) && (
+                      <p className="text-[11.5px] text-muted2">
+                        {fatt !== 1 ? (
+                          <>
+                            Carico <b className="text-ink">{fmtNum(pezzi)} pezzi</b> ({fmtNum(q)} {r.um || "unità"} × {fmtNum(fatt)})
+                            {numOr(r.prezzoUnit, 0) > 0 ? ` · costo per pezzo ${(numOr(r.prezzoUnit, 0) / fatt).toFixed(2).replace(".", ",")} €` : ""}
+                          </>
+                        ) : (
+                          <>
+                            Il documento indica {r.pezziPerConfezione} pezzi per {r.um || "confezione"}.{" "}
+                            <button
+                              onClick={() => setRiga(i, { fattore: String(r.pezziPerConfezione) })}
+                              className="font-semibold text-ink underline"
+                            >
+                              Carica a pezzi ({fmtNum(q * (r.pezziPerConfezione ?? 1))})
+                            </button>
+                          </>
+                        )}
+                      </p>
+                    )}
                   </div>
                 </div>
               );
             })}
             <button
-              onClick={() => setRighe((rs) => [...rs!, empty()])}
+              onClick={() => setRighe((rs) => [...rs!, { ...empty(), categoria: categorie[0] ?? "" }])}
               className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-line py-3 text-[13px] font-semibold text-slate transition hover:border-ink/30 hover:bg-tint"
             >
               <IconPlus width={16} height={16} /> Aggiungi riga
@@ -618,7 +802,9 @@ export function ScanClient({
               className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
             >
               {saving ? <IconSpinner width={18} height={18} /> : <IconCheck width={18} height={18} />}
-              Conferma e carica {valide.length} {valide.length === 1 ? "riga" : "righe"}
+              {inSospeso.length > 0
+                ? `Prima conferma ${inSospeso.length} ${inSospeso.length === 1 ? "riga" : "righe"}`
+                : `Conferma e carica ${valide.length} ${valide.length === 1 ? "riga" : "righe"}`}
             </button>
           </div>
         </div>
@@ -629,7 +815,7 @@ export function ScanClient({
           products={products}
           termine={righe[pickerFor].prodotto}
           onPick={(p) => {
-            setRiga(pickerFor, { productId: p.id, certo: true });
+            setRiga(pickerFor, { productId: p.id, certo: true, fonte: "manuale" });
             setPickerFor(null);
           }}
           onClose={() => setPickerFor(null)}

@@ -18,6 +18,7 @@ export default async function GiacenzaPage() {
       ivaRate: true,
       quantita: true,
       sogliaMin: true,
+      unita: true,
     },
   });
 

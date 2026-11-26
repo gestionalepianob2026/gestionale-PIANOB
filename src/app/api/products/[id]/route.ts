@@ -35,6 +35,7 @@ export async function PATCH(
     data.categoria = body.categoria.replace(/\s+/g, " ").trim().slice(0, 40);
   if ("tipologia" in body) data.tipologia = strField(body.tipologia, 40);
   if ("zona" in body) data.zona = strField(body.zona, 60);
+  if ("unita" in body) data.unita = strField(body.unita, 20);
   if ("fornitore" in body) {
     const f = strField(body.fornitore, 120);
     // stesso fornitore scritto in modo diverso (Giesse/giesse) → grafia già in uso

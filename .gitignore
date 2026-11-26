@@ -46,3 +46,6 @@ next-env.d.ts
 
 # script di debug locali
 /check.js
+
+# dati di inventario (prezzi, fornitori): restano solo in locale
+/prisma/dati/

@@ -23,7 +23,7 @@ export async function GET() {
   return NextResponse.json({
     botConfigurato: telegramConfigurato(),
     codice,
-    gruppi: gruppi.map((g) => ({ id: g.id, titolo: g.titolo, createdAt: g.createdAt })),
+    gruppi: gruppi.map((g) => ({ id: g.id, chatId: g.chatId, titolo: g.titolo, createdAt: g.createdAt })),
   });
 }
 

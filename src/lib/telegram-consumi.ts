@@ -17,7 +17,7 @@ import { bloccaGiacenze } from "@/lib/giacenza";
 import { cercaProdotti, normalizzaTermine, parseMessaggio } from "@/lib/consumi";
 import { abbinaRighe } from "@/lib/abbina-consumi";
 import { bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
-import { codiceAttivazioneTelegram } from "@/lib/impostazioni";
+import { codiceAttivazioneTelegram, usaInvitoTelegram } from "@/lib/impostazioni";
 import {
   cancellaMessaggio,
   escapeHtml,
@@ -29,15 +29,27 @@ import {
 
 // --- tipi minimi dell'aggiornamento Telegram --------------------------------
 type TgUser = { id: number; is_bot?: boolean; first_name?: string; last_name?: string };
+type TgChat = { id: number; type: string; title?: string; first_name?: string };
 type TgMessage = {
   message_id: number;
-  chat: { id: number; type: string; title?: string; first_name?: string };
+  chat: TgChat;
   from?: TgUser;
   text?: string;
   caption?: string;
+  migrate_to_chat_id?: number; // il gruppo è diventato supergruppo: cambia ID
+};
+type TgChatMember = {
+  chat: TgChat;
+  from: TgUser;
+  new_chat_member: { status: string; user: TgUser };
 };
 type TgCallback = { id: string; from: TgUser; message?: TgMessage; data?: string };
-export type TgUpdate = { update_id: number; message?: TgMessage; callback_query?: TgCallback };
+export type TgUpdate = {
+  update_id: number;
+  message?: TgMessage;
+  callback_query?: TgCallback;
+  my_chat_member?: TgChatMember;
+};
 
 const QTA_MAX_AUTO = 60; // sopra questa quantità si chiede conferma (refuso tipo "coca 33")
 const MAX_RIGHE = 30;
@@ -61,10 +73,40 @@ const fmt = (n: number) =>
 export async function gestisciUpdate(u: TgUpdate): Promise<void> {
   if (u.callback_query) return gestisciCallback(u.callback_query);
   if (u.message) return gestisciMessaggio(u.message);
+  if (u.my_chat_member) return gestisciMembro(u.my_chat_member);
   // altri tipi (messaggi modificati, ingressi nel gruppo, ecc.): ignorati
 }
 
+/** Il bot è stato tolto dal gruppo (o bloccato in privato): il gruppo si disattiva da solo. */
+async function gestisciMembro(cm: TgChatMember): Promise<void> {
+  if (["left", "kicked"].includes(cm.new_chat_member.status))
+    await prisma.telegramChat.deleteMany({ where: { chatId: String(cm.chat.id) } });
+}
+
+/** Attiva una chat. Con `sostituisci` disattiva tutte le altre (avvisandole). */
+async function attivaChat(m: TgMessage, chatId: string, sostituisci: boolean): Promise<void> {
+  const titolo = m.chat.title ?? m.chat.first_name ?? null;
+  await prisma.telegramChat.upsert({ where: { chatId }, create: { chatId, titolo }, update: { titolo } });
+  if (sostituisci) {
+    const altre = await prisma.telegramChat.findMany({ where: { chatId: { not: chatId } } });
+    await prisma.telegramChat.deleteMany({ where: { chatId: { not: chatId } } });
+    for (const g of altre)
+      await inviaMessaggio(
+        g.chatId,
+        `ℹ️ Lo scarico consumi è stato spostato nel gruppo «${escapeHtml(titolo ?? "nuovo gruppo")}». Da qui non scarico più il magazzino.`,
+      );
+  }
+}
+
 async function gestisciMessaggio(m: TgMessage): Promise<void> {
+  // gruppo diventato supergruppo: Telegram gli dà un nuovo ID, il collegamento lo segue
+  if (m.migrate_to_chat_id) {
+    const nuovo = String(m.migrate_to_chat_id);
+    const giaNuovo = await prisma.telegramChat.findUnique({ where: { chatId: nuovo } });
+    if (!giaNuovo)
+      await prisma.telegramChat.updateMany({ where: { chatId: String(m.chat.id) }, data: { chatId: nuovo } });
+    return;
+  }
   const testo = (m.text ?? m.caption ?? "").trim();
   if (!testo || m.from?.is_bot) return;
   const chatId = String(m.chat.id);
@@ -72,13 +114,12 @@ async function gestisciMessaggio(m: TgMessage): Promise<void> {
   const cmd = testo.match(/^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/);
   if (cmd) return comando(m, chatId, cmd[1].toLowerCase(), (cmd[2] ?? "").trim());
 
-  // Registra automaticamente il gruppo se non esiste ancora
+  // Solo i gruppi attivati con /attiva <codice> possono scaricare il magazzino:
+  // registrarli in automatico permetterebbe a chiunque scriva al bot (anche in
+  // privato) di scaricare, e annullerebbe la disattivazione fatta dal titolare.
   const titolo = m.chat.title ?? m.chat.first_name ?? null;
-  await prisma.telegramChat.upsert({
-    where: { chatId },
-    create: { chatId, titolo },
-    update: { titolo },
-  });
+  const attivata = await prisma.telegramChat.updateMany({ where: { chatId }, data: { titolo } });
+  if (attivata.count === 0) return;
 
   try {
     await elaboraConsumi(m, chatId, testo);
@@ -124,15 +165,22 @@ async function comando(m: TgMessage, chatId: string, cmd: string, arg: string): 
       await rispondi("Codice non corretto.");
       return;
     }
-    const titolo = m.chat.title ?? m.chat.first_name ?? null;
-    await prisma.telegramChat.upsert({
-      where: { chatId },
-      create: { chatId, titolo },
-      update: { titolo },
-    });
+    await attivaChat(m, chatId, false);
     // il codice è stato scritto in chiaro nel gruppo: se il bot è admin lo cancella
     await cancellaMessaggio(chatId, m.message_id);
     await inviaMessaggio(chatId, `✅ Gruppo attivato.\n\n${AIUTO}`);
+    return;
+  }
+
+  // "/start <token>": arriva quando il titolare aggiunge il bot col link del gestionale
+  if (cmd === "start" && arg) {
+    const invito = await usaInvitoTelegram(arg);
+    if (!invito) {
+      await rispondi("Link di collegamento scaduto o già usato: generane uno nuovo dal gestionale (Impostazioni).");
+      return;
+    }
+    await attivaChat(m, chatId, invito.sostituisci);
+    await inviaMessaggio(chatId, `✅ Gruppo collegato al gestionale PIANO B.\n\n${AIUTO}`);
     return;
   }
 

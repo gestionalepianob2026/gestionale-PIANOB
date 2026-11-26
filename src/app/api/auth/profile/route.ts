@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getSession, signSession, sessionCookie, isHttpsRequest } from "@/lib/auth";
+import { azzera, bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
 
 export async function PATCH(request: Request) {
   const session = await getSession();
@@ -38,11 +39,23 @@ export async function PATCH(request: Request) {
         { error: "La nuova password deve avere almeno 6 caratteri" },
         { status: 400 },
       );
-    if (!(await bcrypt.compare(currentPassword, user.password)))
+    // Stesso limite del login: con una sessione rubata non si deve poter
+    // indovinare la password attuale a raffica.
+    const chiave = `pw:${user.id}`;
+    const attesa = bloccoRimanente(chiave, 8);
+    if (attesa > 0)
+      return NextResponse.json(
+        { error: `Troppi tentativi. Riprova tra ${Math.ceil(attesa / 60)} minuti.` },
+        { status: 429 },
+      );
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      registraFallimento(chiave);
       return NextResponse.json(
         { error: "Password attuale non corretta" },
         { status: 400 },
       );
+    }
+    azzera(chiave);
     data.password = await bcrypt.hash(newPassword, 10);
   }
 

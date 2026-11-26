@@ -33,8 +33,9 @@ export function preparaIndice(
 /** true se il token `t` combacia con la parola `w` (esatto o prefisso ≥3 char). */
 function tokenMatch(t: string, w: string): boolean {
   if (t === w) return true;
+  // abbreviazione del termine ("san" → "sanpellegrino"); NON il contrario:
+  // "ginger" non deve combaciare con la parola "gin"
   if (t.length >= 3 && w.startsWith(t)) return true;
-  if (w.length >= 3 && t.startsWith(w)) return true;
   return false;
 }
 
@@ -56,8 +57,10 @@ export function abbinaLocale(
   if (tks.length === 0) return null;
 
   // 1) match esatto sul nome normalizzato
+  // (due articoli con lo stesso nome = ambiguo: decide l'utente, non a caso)
   const esatti = indice.filter((p) => p.norm === norm);
-  if (esatti.length >= 1) return { productId: esatti[0].id, score: 1 };
+  if (esatti.length === 1) return { productId: esatti[0].id, score: 1 };
+  if (esatti.length > 1) return null;
 
   // 2) tutti i token del termine presenti nel nome, con candidato UNICO
   const contiene = indice.filter((p) =>
@@ -215,52 +218,4 @@ export function cercaProdotti<T extends { prodotto: string }>(
   }
   punteggiati.sort((a, b) => a.score - b.score);
   return punteggiati.slice(0, limite).map((x) => x.p);
-}
-
-// --- Abbinamento descrizione fornitore → articolo del catalogo ---------------
-
-export type CandidatoCatalogo = { id: string; score: number };
-
-function tokenSimile(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (a.length >= 3 && b.startsWith(a)) return true;
-  if (b.length >= 3 && a.startsWith(b)) return true;
-  return false;
-}
-
-/**
- * Propone i prodotti del catalogo più simili a una descrizione di bolla
- * (es. "COCA COLA 33CL VAP" → "Coca Cola cl. 33"). Punteggio di Dice sui token,
- * penalizzato se le misure/numeri (33, 75, 1) non coincidono.
- */
-export function candidatiCatalogo(
-  descrizione: string,
-  indice: ProdottoIndicizzato[],
-  max = 3,
-): CandidatoCatalogo[] {
-  const q = normalizzaTermine(descrizione)
-    // "33cl" → "33 cl", "0,75l" già normalizzato in "0 75l"
-    .replace(/(\d)([a-z])/g, "$1 $2")
-    .split(" ")
-    .filter(Boolean);
-  if (q.length === 0) return [];
-  const qNum = q.filter((t) => /^\d+$/.test(t));
-
-  const out: CandidatoCatalogo[] = [];
-  for (const p of indice) {
-    const pw = p.norm
-      .replace(/(\d)([a-z])/g, "$1 $2")
-      .split(" ")
-      .filter(Boolean);
-    if (pw.length === 0) continue;
-    let comuni = 0;
-    for (const t of q) if (pw.some((w) => tokenSimile(t, w))) comuni++;
-    if (comuni === 0) continue;
-    let score = (2 * comuni) / (q.length + pw.length);
-    const pNum = pw.filter((t) => /^\d+$/.test(t));
-    if (qNum.length && pNum.length && !qNum.some((n) => pNum.includes(n)))
-      score = Math.min(score, 0.55); // misure diverse: probabilmente un altro formato
-    if (score >= 0.4) out.push({ id: p.id, score });
-  }
-  return out.sort((a, b) => b.score - a.score).slice(0, max);
 }

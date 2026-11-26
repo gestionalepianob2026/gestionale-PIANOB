@@ -9,17 +9,14 @@ import {
   foglioATesto,
   leggiFatturaXml,
   normalizzaDocumento,
+  descriviTassonomia,
   type DocumentoEstratto,
+  type Tassonomia,
 } from "@/lib/bolla";
-import {
-  abbinaLocale,
-  candidatiCatalogo,
-  normalizzaTermine,
-  preparaIndice,
-} from "@/lib/consumi";
+import { abbinaDocumento, type RigaAbbinata } from "@/lib/abbina-bolla";
 import { caricaFornitori, risolviFornitore } from "@/lib/fornitori";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MAX_FILES = 6;
 const MAX_BYTES = 20 * 1024 * 1024; // per file
@@ -57,87 +54,6 @@ function decodificaTesto(buf: Buffer): string {
   return utf8.includes("�") ? buf.toString("latin1") : utf8;
 }
 
-type RispostaRiga = {
-  prodotto: string;
-  categoria: string;
-  um: string | null;
-  quantita: number;
-  prezzoUnit: number;
-  ivaRate: number;
-  fornitore: string | null;
-  dubbia: boolean;
-  nota: string | null;
-  match: { id: string; prodotto: string; quantita: number; certo: boolean } | null;
-  candidati: { id: string; prodotto: string; quantita: number }[];
-};
-
-/** Abbina ogni riga letta a un articolo già a catalogo (per caricare, non duplicare). */
-async function abbinaAlCatalogo(doc: DocumentoEstratto): Promise<RispostaRiga[]> {
-  const [prodotti, aliasRows] = await Promise.all([
-    prisma.product.findMany({
-      select: { id: true, prodotto: true, quantita: true },
-    }),
-    prisma.alias.findMany({ select: { termine: true, productId: true } }),
-  ]);
-  const byId = new Map(prodotti.map((p) => [p.id, p]));
-  const aliasMap = new Map(aliasRows.map((a) => [a.termine, a.productId]));
-  const indice = preparaIndice(prodotti);
-
-  return doc.righe.map((r) => {
-    const norm = normalizzaTermine(r.descrizione);
-    let match: RispostaRiga["match"] = null;
-
-    // 1) abbinamento già imparato (alias) o nome identico
-    const viaAlias = aliasMap.get(norm);
-    const pAlias = viaAlias ? byId.get(viaAlias) : undefined;
-    if (pAlias) {
-      match = { id: pAlias.id, prodotto: pAlias.prodotto, quantita: pAlias.quantita, certo: true };
-    } else {
-      const esatto = indice.find((p) => p.norm === norm);
-      if (esatto) {
-        const p = byId.get(esatto.id)!;
-        match = { id: p.id, prodotto: p.prodotto, quantita: p.quantita, certo: true };
-      }
-    }
-
-    // 2) somiglianza: se c'è un vincitore netto lo propone (da confermare)
-    const cand = candidatiCatalogo(r.descrizione, indice, 3);
-    if (!match && cand.length > 0) {
-      const [primo, secondo] = cand;
-      const nettoVincitore = !secondo || primo.score - secondo.score >= 0.15;
-      if (primo.score >= 0.8 && nettoVincitore) {
-        const p = byId.get(primo.id)!;
-        match = { id: p.id, prodotto: p.prodotto, quantita: p.quantita, certo: false };
-      } else {
-        const loc = abbinaLocale(r.descrizione, indice);
-        if (loc) {
-          const p = byId.get(loc.productId)!;
-          match = { id: p.id, prodotto: p.prodotto, quantita: p.quantita, certo: false };
-        }
-      }
-    }
-
-    return {
-      prodotto: r.descrizione,
-      categoria: r.categoria,
-      um: r.um,
-      quantita: r.quantita,
-      prezzoUnit: r.prezzoUnit,
-      ivaRate: r.ivaRate,
-      fornitore: r.fornitore,
-      dubbia: r.dubbia,
-      nota: r.nota,
-      match,
-      candidati: cand
-        .filter((c) => c.id !== match?.id)
-        .map((c) => {
-          const p = byId.get(c.id)!;
-          return { id: p.id, prodotto: p.prodotto, quantita: p.quantita };
-        }),
-    };
-  });
-}
-
 /** Allinea i fornitori letti a quelli già in uso (Giesse = giesse = GIESSE). */
 async function uniscaFornitori(doc: DocumentoEstratto) {
   const mappa = await caricaFornitori(prisma);
@@ -145,15 +61,40 @@ async function uniscaFornitori(doc: DocumentoEstratto) {
   for (const r of doc.righe) r.fornitore = risolviFornitore(mappa, r.fornitore) ?? doc.fornitore;
 }
 
-function rispondi(doc: DocumentoEstratto, righe: RispostaRiga[], fonte: "xml" | "ai") {
+/** Categorie del magazzino (macro → sottocategorie in uso). */
+async function caricaTassonomia(): Promise<Tassonomia> {
+  const g = await prisma.product.groupBy({ by: ["categoria", "tipologia"], _count: true });
+  const t: Tassonomia = new Map();
+  for (const r of g.sort((x, y) => y._count - x._count)) {
+    const subs = t.get(r.categoria) ?? [];
+    if (r.tipologia && !subs.includes(r.tipologia)) subs.push(r.tipologia);
+    t.set(r.categoria, subs);
+  }
+  return t;
+}
+
+async function rispondi(doc: DocumentoEstratto, fonte: "xml" | "ai") {
+  await uniscaFornitori(doc);
+  const { righe, avvisoAI } = await abbinaDocumento(prisma, doc);
+  // stesso documento già caricato? (numero + fornitore)
+  let giaCaricata: string | null = null;
+  if (doc.numero) {
+    const prec = await prisma.bolla.findFirst({
+      where: { numero: doc.numero, ...(doc.fornitore ? { fornitore: { equals: doc.fornitore, mode: "insensitive" } } : {}) },
+      select: { createdAt: true },
+      orderBy: { createdAt: "desc" },
+    });
+    if (prec)
+      giaCaricata = `Attenzione: il documento n. ${doc.numero}${doc.fornitore ? ` di ${doc.fornitore}` : ""} risulta già caricato il ${prec.createdAt.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}. Se lo confermi di nuovo, la merce viene caricata due volte.`;
+  }
   return NextResponse.json({
     fonte,
     numero: doc.numero,
     fornitore: doc.fornitore,
     data: doc.data,
     tipoDocumento: doc.tipoDocumento,
-    avvisi: doc.avvisi,
-    righe,
+    avvisi: [...(giaCaricata ? [giaCaricata] : []), ...doc.avvisi, ...(avvisoAI ? [avvisoAI] : [])],
+    righe: righe satisfies RigaAbbinata[],
   });
 }
 
@@ -205,22 +146,12 @@ export async function POST(request: Request) {
     letti.push({ file: f, kind, buf });
   }
 
-  const categorie = (
-    await prisma.product.findMany({
-      distinct: ["categoria"],
-      select: { categoria: true },
-      orderBy: { categoria: "asc" },
-    })
-  ).map((c) => c.categoria);
+  const tassonomia = await caricaTassonomia();
 
   // Fattura elettronica XML da sola: lettura deterministica, senza AI.
   if (letti.length === 1 && letti[0].kind === "xml") {
-    const doc = leggiFatturaXml(decodificaTesto(letti[0].buf));
-    if (doc) {
-      doc.righe.forEach((r) => (r.categoria = categorie.find((c) => normalizzaTermine(c) === normalizzaTermine(r.categoria)) ?? r.categoria));
-      await uniscaFornitori(doc);
-      return rispondi(doc, await abbinaAlCatalogo(doc), "xml");
-    }
+    const doc = leggiFatturaXml(decodificaTesto(letti[0].buf), tassonomia);
+    if (doc) return rispondi(doc, "xml");
     // XML non riconosciuto come FatturaPA: proseguo con l'AI sul testo.
   }
 
@@ -282,7 +213,7 @@ export async function POST(request: Request) {
     tipo: "testo",
     testo:
       "Estrai i dati di questo documento (può essere una foto ruotata o scritta a mano, un PDF, una fattura o un foglio Excel). Il fornitore è il mittente/cedente, non il bar destinatario." +
-      (categorie.length ? `\n\nCategorie già in uso nel magazzino (preferiscile): ${categorie.join(", ")}.` : ""),
+      (tassonomia.size ? `\n\n${descriviTassonomia(tassonomia)}` : ""),
   });
 
   try {
@@ -293,7 +224,7 @@ export async function POST(request: Request) {
       parti,
       schema: BOLLA_SCHEMA as unknown as Record<string, unknown>,
       nomeSchema: "documento_acquisto",
-      maxTokens: 16000,
+      maxTokens: 32000,
       sforzo: haImmagini ? "high" : "medium",
     });
 
@@ -320,9 +251,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const doc = normalizzaDocumento(parsed, categorie);
-    await uniscaFornitori(doc);
-    return rispondi(doc, await abbinaAlCatalogo(doc), "ai");
+    const doc = normalizzaDocumento(parsed, tassonomia);
+    return await rispondi(doc, "ai");
   } catch (e) {
     console.error("scan error", e);
     const { message, status } = aiErrorMessage(e);

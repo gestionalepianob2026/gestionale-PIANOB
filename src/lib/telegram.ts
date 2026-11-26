@@ -14,8 +14,12 @@ export function escapeHtml(s: string): string {
 
 export type Tastiera = { text: string; callback_data: string }[][];
 
-async function chiama(metodo: string, body: Record<string, unknown>): Promise<unknown> {
+export type EsitoTg<T = unknown> = { ok: boolean; result?: T; errore?: string };
+
+/** Chiamata all'API Bot con l'esito completo (per le azioni del pannello Impostazioni). */
+export async function chiamaTg<T = unknown>(metodo: string, body: Record<string, unknown> = {}): Promise<EsitoTg<T>> {
   const base = process.env.TELEGRAM_API_BASE || "https://api.telegram.org";
+  if (!(process.env.TELEGRAM_BOT_TOKEN ?? "").includes(":")) return { ok: false, errore: "TELEGRAM_BOT_TOKEN mancante" };
   try {
     const res = await fetch(`${base}/bot${process.env.TELEGRAM_BOT_TOKEN}/${metodo}`, {
       method: "POST",
@@ -24,20 +28,27 @@ async function chiama(metodo: string, body: Record<string, unknown>): Promise<un
       signal: AbortSignal.timeout(10_000),
     });
     const json = (await res.json().catch(() => null)) as
-      | { ok?: boolean; result?: unknown; description?: string }
+      | { ok?: boolean; result?: T; description?: string }
       | null;
-    if (!json?.ok) {
-      // "message is not modified" è normale quando si preme due volte lo stesso pulsante
-      if (!/not modified/i.test(json?.description ?? ""))
-        console.warn(`[telegram] ${metodo}: ${json?.description ?? res.status}`);
-      return null;
-    }
-    return json.result;
+    if (!json?.ok) return { ok: false, errore: json?.description ?? `HTTP ${res.status}` };
+    return { ok: true, result: json.result };
   } catch (e) {
-    console.warn(`[telegram] ${metodo} fallita`, e instanceof Error ? e.message : e);
-    return null;
+    return { ok: false, errore: e instanceof Error ? e.message : "rete non raggiungibile" };
   }
 }
+
+async function chiama(metodo: string, body: Record<string, unknown>): Promise<unknown> {
+  const r = await chiamaTg(metodo, body);
+  if (!r.ok) {
+    // "message is not modified" è normale quando si preme due volte lo stesso pulsante
+    if (!/not modified/i.test(r.errore ?? "")) console.warn(`[telegram] ${metodo}: ${r.errore}`);
+    return null;
+  }
+  return r.result;
+}
+
+/** Aggiornamenti che il webhook deve ricevere. */
+export const AGGIORNAMENTI_TG = ["message", "callback_query", "my_chat_member"];
 
 export function inviaMessaggio(
   chatId: string,

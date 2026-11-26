@@ -6,7 +6,9 @@ import { azzera, bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
 
 // Hash fittizio: se l'utente non esiste facciamo comunque un confronto bcrypt,
 // così il tempo di risposta non rivela quali email sono registrate.
-const HASH_FITTIZIO = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.4ZpHq1nQ0GqR1f1m6o2x5n3k8c9eO";
+// (Deve essere un hash bcrypt valido di 60 caratteri: con una lunghezza diversa
+// bcryptjs risponde `false` all'istante e il trucco non funziona.)
+const HASH_FITTIZIO = "$2b$10$wWpgnq1vdGrTy9K6r7vhHubtu0RtzRy5YSADiBOcUGPeYtMwUDgp.";
 
 export async function POST(request: Request) {
   let body: { email?: unknown; password?: unknown };

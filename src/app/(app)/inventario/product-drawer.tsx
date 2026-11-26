@@ -49,10 +49,17 @@ export function ProductDrawer({
     setSaving(true);
     setError(null);
     try {
+      // Si inviano solo i campi cambiati: la pagina può essere aperta da tempo e
+      // nel frattempo un collega (o il bot Telegram) può aver scaricato merce.
+      // Rimandare la giacenza vecchia la sovrascriverebbe, perdendo quegli scarichi.
+      const modifiche: Partial<ProductDTO> = {};
+      for (const k of Object.keys(form) as (keyof ProductDTO)[]) {
+        if (k !== "id" && form[k] !== product[k]) Object.assign(modifiche, { [k]: form[k] });
+      }
       const res = await fetch(`/api/products/${product.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(modifiche),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Errore");
@@ -175,7 +182,7 @@ export function ProductDrawer({
                 />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <Field label="Tipologia">
                 <input
                   value={form.tipologia ?? ""}
@@ -190,6 +197,14 @@ export function ProductDrawer({
                   onChange={(e) => set("zona", e.target.value || null)}
                   className={inputCls}
                   placeholder="Sicilia…"
+                />
+              </Field>
+              <Field label="Unità">
+                <input
+                  value={form.unita ?? ""}
+                  onChange={(e) => set("unita", e.target.value || null)}
+                  className={inputCls}
+                  placeholder="bt, kg, pz…"
                 />
               </Field>
             </div>

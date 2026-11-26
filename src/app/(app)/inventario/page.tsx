@@ -20,6 +20,7 @@ export default async function InventarioPage() {
       ivaRate: true,
       quantita: true,
       sogliaMin: true,
+      unita: true,
     },
   });
 

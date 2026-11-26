@@ -31,7 +31,16 @@ export function LoginForm() {
       }
       // Solo percorsi interni: niente "//sito-esterno" (open redirect).
       const richiesto = params.get("next") || "/";
-      const next = richiesto.startsWith("/") && !richiesto.startsWith("//") && !richiesto.startsWith("/\\") ? richiesto : "/";
+      // (Il browser elimina tab e a capo dagli URL: "/\t/sito" diventerebbe
+      // "//sito". Per questo si confronta l'origine dopo il parsing.)
+      let next = "/";
+      try {
+        const u = new URL(richiesto, window.location.origin);
+        if (richiesto.startsWith("/") && u.origin === window.location.origin)
+          next = u.pathname + u.search + u.hash;
+      } catch {
+        /* resta "/" */
+      }
       router.replace(next);
       router.refresh();
     } catch {

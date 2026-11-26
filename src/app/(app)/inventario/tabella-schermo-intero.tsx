@@ -111,7 +111,7 @@ export function TabellaSchermoIntero({
                       low ? "bg-danger/10 text-danger" : ""
                     }`}
                   >
-                    {fmtNum(p.quantita)}
+                    {fmtNum(p.quantita)}{p.unita ? ` ${p.unita}` : ""}
                   </td>
                   <td className={`${td} text-right font-semibold tabular-nums`}>
                     {fmtEur(valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita))}

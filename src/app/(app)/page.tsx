@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { fmtEur, fmtNum, valoreRiga, isLow } from "@/lib/format";
+import { fmtEur, fmtNum, fmtQta, valoreRiga, isLow } from "@/lib/format";
 import {
   IconScan,
   IconAlert,
@@ -40,6 +40,7 @@ export default async function DashboardPage() {
         ivaRate: true,
         quantita: true,
         sogliaMin: true,
+      unita: true,
         fornitore: true,
       },
     }),
@@ -181,7 +182,7 @@ export default async function DashboardPage() {
                       finito ? "bg-danger/10 text-danger" : "bg-amber-100 text-amber-700"
                     }`}
                   >
-                    {finito ? "Finito" : `${fmtNum(p.quantita)} pz`}
+                    {finito ? "Finito" : fmtQta(p.quantita, p.unita)}
                   </span>
                 </li>
               );

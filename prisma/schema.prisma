@@ -29,11 +29,13 @@ model Product {
   prezzoUnit Float    @default(0) // imponibile unitario (netto IVA)
   ivaRate    Float    @default(22) // aliquota IVA %
   quantita   Float    @default(0) // giacenza in magazzino
+  unita      String?  // unità della giacenza: bt, kg, g, pz, L, conf. ... (null = pezzi)
   sogliaMin  Float    @default(0) // soglia sotto scorta
   bollaId    String?
   bolla      Bolla?   @relation(fields: [bollaId], references: [id])
   movimenti  Movimento[]
   aliases    Alias[]
+  abbinamentiBolla AbbinamentoBolla[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -51,6 +53,36 @@ model Alias {
   usi       Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Memoria delle bolle: come un fornitore chiama un articolo del magazzino.
+// Si impara a ogni bolla confermata; dalla volta dopo la riga è riconosciuta
+// da sola. La chiave è il codice articolo del fornitore ("cod:...") oppure la
+// descrizione stampata normalizzata ("desc:..."). fornitore = chiave
+// normalizzata del fornitore ("" se il documento non lo riporta).
+model AbbinamentoBolla {
+  id        String   @id @default(cuid())
+  fornitore String
+  chiave    String
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fattore   Float    @default(1) // pezzi di magazzino per 1 unità del documento (es. cartone da 6 → 6)
+  usi       Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([fornitore, chiave])
+  @@index([chiave])
+  @@index([productId])
+}
+
+// Invii di bolle già salvati: lo stesso invio ripetuto (doppio tocco, rete
+// lenta) non carica la merce due volte. Tabella a parte = nessun vincolo nuovo
+// sulle bolle esistenti.
+model InvioBolla {
+  invio     String   @id
+  bollaId   String
+  createdAt DateTime @default(now())
 }
 
 model Bolla {

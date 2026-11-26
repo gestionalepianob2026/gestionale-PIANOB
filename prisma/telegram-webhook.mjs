@@ -40,7 +40,7 @@ if (arg === "--stato") {
     await api("setWebhook", {
       url,
       secret_token: secret,
-      allowed_updates: ["message", "callback_query"],
+      allowed_updates: ["message", "callback_query", "my_chat_member"],
       drop_pending_updates: true,
     }),
   );

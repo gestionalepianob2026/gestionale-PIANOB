@@ -9,6 +9,7 @@ import {
   prezzoLordo,
   valoreRiga,
   isLow,
+  fmtQta,
   type ProductDTO,
 } from "@/lib/format";
 import {
@@ -210,6 +211,7 @@ export function InventarioClient({
                       }`}
                     >
                       {fmtNum(p.quantita)}
+                      {p.unita ? <span className="ml-0.5 text-[10.5px] font-medium text-muted2">{p.unita}</span> : null}
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
@@ -249,7 +251,7 @@ export function InventarioClient({
                     low ? "bg-danger/10 text-danger" : "bg-line2 text-ink"
                   }`}
                 >
-                  {fmtNum(p.quantita)} pz
+                  {fmtQta(p.quantita, p.unita)}
                 </span>
                 <p className="mt-1.5 text-[13px] font-semibold tabular-nums">
                   {fmtEur(valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita))}
@@ -293,6 +295,7 @@ export function InventarioClient({
 
       {selected && (
         <ProductDrawer
+          key={selected.id}
           product={selected}
           onClose={() => setSelectedId(null)}
           onUpdated={onUpdated}

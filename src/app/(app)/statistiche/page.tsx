@@ -93,6 +93,15 @@ export default async function StatistichePage({
             {s.periodo.giorni} giorni.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={`/api/statistiche/export?p=${periodo}`}
+          download
+          className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[12.5px] font-semibold text-ink shadow-sm transition hover:border-ink/30"
+          title="Un file CSV con tutte le statistiche del periodo scelto: articoli, categorie, fornitori, andamento, riordino, bolle, movimenti, bot Telegram…"
+        >
+          <IconClipboard width={15} height={15} /> Scarica CSV completo
+        </a>
         <nav className="flex gap-1 rounded-xl border border-line bg-line2 p-1" aria-label="Periodo">
           {PERIODI.map((x) => (
             <Link
@@ -106,6 +115,7 @@ export default async function StatistichePage({
             </Link>
           ))}
         </nav>
+        </div>
       </div>
 
       {/* KPI */}

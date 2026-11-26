@@ -45,8 +45,14 @@ export type ProductDTO = {
   prezzoUnit: number;
   ivaRate: number;
   quantita: number;
+  unita?: string | null;
   sogliaMin: number;
 };
+
+/** Quantità con la sua unità: "12 bt", "380 g", "3 pz". */
+export function fmtQta(n: number, unita?: string | null): string {
+  return `${fmtNum(n)} ${unita?.trim() || "pz"}`;
+}
 
 export function isLow(p: { quantita: number; sogliaMin: number }): boolean {
   return p.quantita <= p.sogliaMin;

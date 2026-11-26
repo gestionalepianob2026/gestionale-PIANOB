@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { fmtNum, type ProductDTO } from "@/lib/format";
+import { fmtQta, type ProductDTO } from "@/lib/format";
 import { cercaProdotti } from "@/lib/consumi";
+import { costruisciIndice, cercaSimili } from "@/lib/somiglianza";
 import { IconSearch, IconClose } from "@/components/icons";
 
 export function ProductPicker({
@@ -18,7 +19,14 @@ export function ProductPicker({
 }) {
   const [q, setQ] = useState(termine);
   // Ricerca per parole, tollerante ai refusi ("cocha" → Coca Cola).
-  const filtered = useMemo(() => cercaProdotti(products, q, 50), [products, q]);
+  // Se non trova nulla (tipico dei nomi lunghi delle bolle) usa la somiglianza.
+  const indice = useMemo(() => costruisciIndice(products), [products]);
+  const filtered = useMemo(() => {
+    const diretti = cercaProdotti(products, q, 50);
+    if (diretti.length > 0 || q.trim().length < 3) return diretti;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return cercaSimili(indice, q, { max: 30, minimo: 0.15 }).map((c) => byId.get(c.id)!);
+  }, [products, q, indice]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -64,7 +72,7 @@ export function ProductPicker({
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-line2 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums">
-                {fmtNum(p.quantita)}
+                {fmtQta(p.quantita, p.unita)}
               </span>
             </button>
           ))}

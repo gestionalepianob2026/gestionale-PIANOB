@@ -36,7 +36,7 @@ export function getClient(): Anthropic {
   return new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY,
     maxRetries: 2,
-    timeout: 110_000,
+    timeout: 280_000,
   });
 }
 
@@ -112,7 +112,7 @@ async function chiamaOpenAI(r: RichiestaJSON): Promise<RispostaJSON> {
         max_completion_tokens: r.maxTokens,
         reasoning_effort: r.sforzo,
       }),
-      signal: AbortSignal.timeout(110_000),
+      signal: AbortSignal.timeout(280_000),
     });
   } catch (e) {
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError"))
@@ -165,17 +165,20 @@ async function chiamaAnthropic(r: RichiestaJSON): Promise<RispostaJSON> {
       ]
     : [{ type: "text", text: r.system, cache_control: { type: "ephemeral" } }];
 
-  const msg = await getClient().messages.create({
-    model: modello,
-    max_tokens: r.maxTokens,
-    system,
-    output_config: {
-      // consumi: nessun parametro di sforzo (compito semplice)
-      ...(r.uso === "scan" ? { effort: r.sforzo } : {}),
-      format: { type: "json_schema", schema: r.schema },
-    },
-    messages: [{ role: "user", content }],
-  });
+  // In streaming: documenti lunghi possono richiedere molti token di risposta
+  // senza rischiare il timeout della richiesta.
+  const msg = await getClient()
+    .messages.stream({
+      model: modello,
+      max_tokens: r.maxTokens,
+      system,
+      output_config: {
+        effort: r.sforzo,
+        format: { type: "json_schema", schema: r.schema },
+      },
+      messages: [{ role: "user", content }],
+    })
+    .finalMessage();
   console.info(
     `[ai:${r.uso}] ${modello} in=${msg.usage.input_tokens} cache_r=${msg.usage.cache_read_input_tokens ?? 0} cache_w=${msg.usage.cache_creation_input_tokens ?? 0} out=${msg.usage.output_tokens}`,
   );

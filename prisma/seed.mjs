@@ -49,23 +49,27 @@ async function main() {
   }
 
   const data = JSON.parse(readFileSync(join(__dirname, "seed-data.json"), "utf-8"));
-  if (gia > 0) await prisma.product.deleteMany();
+  // Cancellazione e reimport in un'unica transazione: se l'import si interrompe
+  // a metà, il magazzino resta com'era invece di restare vuoto o dimezzato.
   let n = 0;
-  for (let i = 0; i < data.length; i += 200) {
-    const batch = data.slice(i, i + 200).map((r) => ({
-      prodotto: r.prodotto,
-      categoria: r.categoria,
-      tipologia: r.tipologia === "Vini" ? null : r.tipologia,
-      zona: r.zona,
-      fornitore: r.fornitore,
-      prezzoUnit: r.prezzoUnit,
-      ivaRate: r.ivaRate,
-      quantita: r.quantita,
-      sogliaMin: 3,
-    }));
-    await prisma.product.createMany({ data: batch });
-    n += batch.length;
-  }
+  await prisma.$transaction(async (tx) => {
+    if (gia > 0) await tx.product.deleteMany();
+    for (let i = 0; i < data.length; i += 200) {
+      const batch = data.slice(i, i + 200).map((r) => ({
+        prodotto: r.prodotto,
+        categoria: r.categoria,
+        tipologia: r.tipologia === "Vini" ? null : r.tipologia,
+        zona: r.zona,
+        fornitore: r.fornitore,
+        prezzoUnit: r.prezzoUnit,
+        ivaRate: r.ivaRate,
+        quantita: r.quantita,
+        sogliaMin: 3,
+      }));
+      await tx.product.createMany({ data: batch });
+      n += batch.length;
+    }
+  }, { timeout: 120_000 });
   console.log(`Articoli importati: ${n}`);
 }
 
