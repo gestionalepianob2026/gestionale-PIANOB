@@ -1,0 +1,43 @@
+# Configurazione deploy DigitalOcean App Platform per il gestionale PIANO B.
+# Equivalente di render.yaml. Il database NON è qui: resta su Neon (DATABASE_URL).
+# I valori segreti non stanno nel repository: si inseriscono dalla dashboard
+# (Settings → App-Level / Component Environment Variables) o al momento della creazione.
+name: gestionale-piano-b
+region: fra # Francoforte, il più vicino all'Italia
+services:
+  - name: web
+    github:
+      repo: gestionalepianob2026/gestionale-PIANOB
+      branch: master
+      deploy_on_push: true # ogni push su master = nuovo deploy
+    environment_slug: node-js
+    # L'installazione (npm ci + prisma generate) la fa il buildpack Node in automatico.
+    # Qui: crea/aggiorna le tabelle sul DB, poi builda Next.
+    build_command: npx prisma db push && npm run build
+    run_command: npm run start
+    http_port: 8080 # DigitalOcean passa PORT=8080, "next start" lo legge da solo
+    instance_size_slug: apps-s-1vcpu-0.5gb # piano Basic ~5 $/mese, sempre acceso
+    instance_count: 1
+    health_check:
+      http_path: /api/ping
+      initial_delay_seconds: 20
+    envs:
+      - key: AI_PROVIDER
+        value: openai
+      # Indirizzo pubblico del sito (serve al collegamento del bot Telegram).
+      - key: PUBLIC_URL
+        value: ${APP_URL}
+      # --- Segreti: da inserire in dashboard, mai nel repository ---
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_AND_BUILD_TIME
+      - key: AUTH_SECRET
+        type: SECRET
+      - key: OPENAI_API_KEY
+        type: SECRET
+      - key: TELEGRAM_BOT_TOKEN
+        type: SECRET
+      - key: TELEGRAM_WEBHOOK_SECRET
+        type: SECRET
+      - key: TELEGRAM_SETUP_CODE
+        type: SECRET
