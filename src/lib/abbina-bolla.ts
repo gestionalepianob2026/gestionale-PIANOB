@@ -576,6 +576,22 @@ export async function abbinaDocumento(
     out.motivo = `${out.motivo ? `${out.motivo} · ` : ""}confermato da stesso fornitore e stesso prezzo`;
   }
 
+  // 8) il bot decide da solo (scelta del titolare): una proposta ragionevole
+  // diventa definitiva. Se il prezzo a pezzo non torna si prova l'altro fattore
+  // (1 o pezzi per cartone); si chiede solo se il prezzo resta assurdo.
+  for (const [i, out] of righe.entries()) {
+    const m = out.match;
+    if (!m || m.certo || out.confidenza < 0.4) continue;
+    if (out.prezzoUnit > 0 && m.prezzoUnit > 0) {
+      const pz = pezzi(doc.righe[i]);
+      const scarto = (f: number) => Math.abs(Math.log(out.prezzoUnit / f / m.prezzoUnit));
+      if (pz && pz > 1) out.fattore = scarto(pz) < scarto(1) ? pz : 1;
+      if (scarto(out.fattore || 1) > Math.log(3)) continue; // prezzo incompatibile: si chiede
+    }
+    m.certo = true;
+    out.motivo = `${out.motivo ? `${out.motivo} · ` : ""}scelto in automatico`;
+  }
+
   return { righe, avvisoAI };
 }
 

@@ -308,11 +308,10 @@ function statoRiga(r: RigaBozza): StatoRiga {
   if (r.decisione === "salta") return "saltata";
   if (r.decisione === "nuovo") return "nuova";
   if (r.decisione === "articolo") return "certa";
-  if (r.dubbia) return "controllo";
   if (r.match) return r.match.certo ? "certa" : "controllo";
-  // nessun articolo: nuovo senza chiedere solo se non c'è niente di simile, o
-  // se l'AI ha escluso con sicurezza tutti gli articoli simili
-  return r.candidati.length === 0 || (r.fonte === "nessuno" && r.confidenza >= 0.85) ? "nuova" : "controllo";
+  // nessun articolo: l'AI ha già cercato in tutto il magazzino, quindi è nuovo
+  // (scelta del titolare: il bot decide da solo, si chiede il meno possibile)
+  return "nuova";
 }
 
 /** Articoli proposti nei pulsanti: prima quello indicato dall'AI. */

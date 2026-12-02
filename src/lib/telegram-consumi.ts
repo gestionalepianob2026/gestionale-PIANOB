@@ -55,7 +55,7 @@ export type TgUpdate = {
   my_chat_member?: TgChatMember;
 };
 
-const QTA_MAX_AUTO = 60; // sopra questa quantità si chiede conferma (refuso tipo "coca 33")
+const QTA_MAX_AUTO = 500; // solo quantità assurde chiedono conferma
 const MAX_RIGHE = 60;
 const MAX_IN_ATTESA = 25;
 const FINESTRA_ANNULLO_MS = 24 * 3600 * 1000;
@@ -398,7 +398,12 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
       const giacenza = x ? ` <i>(${fmt(x.qtaPrima)} → ${fmt(x.qtaDopo)})</i>` : "";
       const allarme = x && x.qtaDopo <= 0 ? " 🔴 finito" : x && x.qtaDopo <= p.sogliaMin ? " ⚠️ sotto scorta" : "";
       const scarto = x && x.qtaPrima < r.qta ? " ❗in magazzino ce n'erano meno" : "";
-      fatte.push(`• ${q} × ${escapeHtml(p.prodotto)}${giacenza}${allarme}${scarto}`);
+      // se il nome scritto era diverso, si mostra cosa ha capito il bot
+      const capito =
+        normalizzaTermine(pulisciTermine(r.termine).pulito) !== normalizzaTermine(p.prodotto)
+          ? ` <i>← «${termine}»</i>`
+          : "";
+      fatte.push(`• ${q} × ${escapeHtml(p.prodotto)}${capito}${giacenza}${allarme}${scarto}`);
     } else if (r.stato === "ANNULLATA") {
       fatte.push(`• <s>${q} × ${p ? escapeHtml(p.prodotto) : termine}</s> annullato`);
     } else if (r.stato === "NON_CAPITA") {

@@ -341,8 +341,6 @@ export async function comprendiMessaggio(
 
   const prodById = new Map(prodotti.map((p) => [p.id, p]));
   const idxById = new Map(prodotti.map((p, i) => [p.id, i]));
-  const usoById = new Map(frequenti.map((f) => [f.productId, f._count._all]));
-  const conAlias = new Set(aliasRows.map((a) => a.productId));
   const aliasEsatti = new Map(aliasRows.map((a) => [a.termine, a.productId]));
   const aliasChiave = new Map<string, string>();
   for (const a of aliasRows) {
@@ -468,17 +466,23 @@ export async function comprendiMessaggio(
       //  - il confronto dei nomi trova proprio quel prodotto come unico candidato, oppure
       //  - è un prodotto che il locale scarica davvero (o già confermato dai ragazzi)
       //    e nessuna alternativa proposta è anch'essa di uso comune.
-      const accordoLocale = loc?.productId === idAI;
-      const usato = (usoById.get(idAI) ?? 0) >= 2 || conAlias.has(idAI);
-      const rivale = altAI.some((id) => (usoById.get(id) ?? 0) >= Math.max(2, (usoById.get(idAI) ?? 0) / 3));
-      r.certo = conf >= 0.9 && (accordoLocale || (usato && !rivale));
+      // Il titolare vuole che il bot decida da solo: la scelta più probabile
+      // dell'AI si scarica (resta annullabile). Si chiede solo se l'AI stessa
+      // non ha quasi nessuna idea.
+      r.certo = conf >= 0.4;
     } else if (loc) {
-      // l'AI non ha trovato nulla ma il nome porta a un solo articolo: proposta da confermare
+      // l'AI non ha trovato nulla ma il nome porta a un solo articolo
       assegna(loc.productId, loc.score, "diretto");
+      r.certo = true;
     }
     r.alternative = altAI.filter((id) => id !== r.productId);
-    if (r.qtaDubbia) r.certo = false;
     righe.push(r);
   }
-  return { righe, ignorate, aiAttiva: true };
+  // una voce già capita non va anche tra le "non capite"
+  const giaCapite = new Set(righe.flatMap((r) => [normalizzaTermine(r.raw), normalizzaTermine(r.termine)]));
+  const nonCapite = ignorate.filter((t) => {
+    const n = normalizzaTermine(t);
+    return n && !giaCapite.has(n) && ![...giaCapite].some((g) => g && (n.includes(g) || g.includes(n)));
+  });
+  return { righe, ignorate: nonCapite, aiAttiva: true };
 }
