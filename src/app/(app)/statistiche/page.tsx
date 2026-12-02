@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { fmtEur, fmtNum } from "@/lib/format";
 import { caricaFornitori } from "@/lib/fornitori";
+import AssistenteStatistiche from "@/components/AssistenteStatistiche";
 import {
   PERIODI,
   calcolaStatistiche,
@@ -117,6 +118,9 @@ export default async function StatistichePage({
         </nav>
         </div>
       </div>
+
+      {/* Assistente: report su richiesta */}
+      <AssistenteStatistiche />
 
       {/* KPI */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
