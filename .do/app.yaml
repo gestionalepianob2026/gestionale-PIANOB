@@ -4,6 +4,10 @@
 # (Settings → App-Level / Component Environment Variables) o al momento della creazione.
 name: gestionale-piano-b
 region: fra # Francoforte, il più vicino all'Italia
+# dominio del locale (DNS su Aruba: record CNAME "gestionale" → indirizzo ondigitalocean.app)
+domains:
+  - domain: gestionale.pianobextra.com
+    type: PRIMARY
 services:
   - name: web
     github:
