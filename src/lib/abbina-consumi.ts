@@ -223,3 +223,252 @@ export async function abbinaRighe(
 
   return { righe, aiAttiva, messaggioAI };
 }
+
+// --- Comprensione completa di un messaggio (bot Telegram e pagina web) -------
+// Un solo passaggio AI legge TUTTO il messaggio come lo leggerebbe un collega:
+// separa le voci ("2 coca e 3 sprite"), capisce quantità scritte a parole
+// ("una", "mezza bottiglia"), ignora saluti e commenti, e abbina ogni voce al
+// catalogo. Poi i controlli del server decidono cosa è CERTO (si scarica da
+// solo) e cosa va confermato con un tocco: si scarica in automatico solo
+// quando due fonti indipendenti concordano (memoria, nome inequivocabile,
+// abitudini di consumo del locale).
+
+export type RigaCompresa = RigaConsumo & {
+  /** si può scaricare senza chiedere */
+  certo: boolean;
+  /** la quantità non è chiara (cartone, "un po'", numero strano) */
+  qtaDubbia: boolean;
+};
+
+const SYSTEM_COMPRENDI = `Sei il magazziniere esperto di un bar/ristorante italiano (cocktail bar con cucina). I ragazzi scrivono nel gruppo cosa hanno CONSUMATO nel turno, di fretta, con soprannomi, abbreviazioni, errori di battitura e frasi libere. Devi capire il messaggio come lo capirebbe un collega e abbinare ogni prodotto al CATALOGO.
+
+Ricevi: il CATALOGO numerato (indice<TAB>prodotto | categoria | unità), i prodotti che il locale consuma più spesso (con quante volte), i soprannomi GIÀ CONFERMATI dai ragazzi (valgono come verità) e il MESSAGGIO.
+
+LETTURA DEL MESSAGGIO
+- Ogni prodotto consumato è una "voce". Una riga può contenere più voci ("2 coca e 3 sprite", "coca 2, fanta 1"); una voce può stare su più righe solo se è evidente.
+- Quantità: numeri ("12", "x6", "6x", "2,5"), parole ("una", "due", "mezza" = 0.5, "un paio" = 2). Se manca la quantità ma è chiaro che è stato consumato un prodotto, qta = 1 e quantita_dubbia = true.
+- Imballi: "bt", "busta", "latta", "pz"… non fanno parte del nome. Se parlano di cartoni/casse/confezioni ("1 ct prosecco", "cassa birra") la quantità in pezzi non è certa: se il numero di pezzi è scritto ("cassa da 24") usa quei pezzi, altrimenti metti la quantità scritta e quantita_dubbia = true.
+- Numeri che sono formato e non quantità: "coca 33" = Coca Cola 33 cl (qta 1, quantita_dubbia = true), "san pell 50" = 50 cl. "12 san pell da 50" = 12 pezzi da 50 cl.
+- Ignora saluti, nomi, orari, commenti ("buonanotte", "ho chiuso io", "manca il ghiaccio"): mettili in "ignorate" solo se sembrano poter essere un prodotto non capito; il resto scartalo e basta.
+- Correzioni nel testo ("no scusate 3 non 2") valgono: usa il valore corretto.
+
+ABBINAMENTO
+- Soprannomi: "san pell" = San Pellegrino, "coca"/"cocha" = Coca Cola, "lemon" = Lemonsoda, "kulmbaker" = Kulmbacher, "feever tree" = Fever-Tree, "philadhelfia" = Philadelphia… Errori di battitura e parole attaccate sono normali.
+- I SOPRANNOMI GIÀ CONFERMATI sono la regola: se il termine coincide (anche al plurale o con l'imballo) usa quel prodotto con confidenza alta.
+- Pensa al contesto: in un turno "panna" è la panna da cucina/montare, "pils" la birra del locale, "tonic" l'acqua tonica più usata. A parità preferisci i prodotti consumati più spesso.
+- Formati diversi dello stesso prodotto (25 cl / 50 cl / 75 cl, lattina / vetro): se il messaggio non lo dice scegli il formato consumato più spesso, metti gli altri formati in "alternative" e abbassa la confidenza (massimo 0.75) SOLO se anche gli altri formati sono consumati spesso.
+- "nome" = copia ESATTA del nome del prodotto scelto (serve a verificare l'indice); null se idx è null.
+- idx null SOLO se nel catalogo non c'è nessun prodotto di quel tipo.
+- "alternative": fino a 3 altri indici davvero plausibili, dal più probabile; [] se il prodotto è chiaro.
+- "confidenza" 0..1: ≥0.9 solo se un collega esperto non avrebbe dubbi.
+- "termine": il nome del prodotto come scritto nel messaggio, senza la quantità.
+- "testo": la porzione originale del messaggio da cui viene la voce.`;
+
+const SCHEMA_COMPRENDI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["voci", "ignorate"],
+  properties: {
+    voci: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["testo", "termine", "qta", "quantita_dubbia", "idx", "nome", "alternative", "confidenza"],
+        properties: {
+          testo: { type: "string" },
+          termine: { type: "string" },
+          qta: { type: "number" },
+          quantita_dubbia: { type: "boolean" },
+          idx: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          nome: { anyOf: [{ type: "string" }, { type: "null" }] },
+          alternative: { type: "array", items: { type: "integer" } },
+          confidenza: { type: "number" },
+        },
+      },
+    },
+    ignorate: { type: "array", items: { type: "string" } },
+  },
+} as const;
+
+/**
+ * Capisce un messaggio di consumi e abbina le voci al catalogo.
+ * Senza AI (o se l'AI fallisce) ripiega sul parser a regole + abbinaRighe.
+ */
+export async function comprendiMessaggio(
+  testo: string,
+  parseRegole: (t: string) => { righe: RigaMessaggio[]; ignorate: string[] },
+): Promise<{ righe: RigaCompresa[]; ignorate: string[]; aiAttiva: boolean; messaggioAI?: string }> {
+  const ripiego = async (messaggio?: string) => {
+    const p = parseRegole(testo);
+    const out = await abbinaRighe(p.righe);
+    return {
+      righe: out.righe.map((r) => ({
+        ...r,
+        qtaDubbia: r.confezione,
+        certo: !!r.productId && !r.confezione && (r.fonte === "alias" || (r.fonte === "diretto" && r.confidenza >= 1)),
+      })),
+      ignorate: p.ignorate,
+      aiAttiva: out.aiAttiva,
+      messaggioAI: messaggio ?? out.messaggioAI,
+    };
+  };
+  if (!aiConfigurata()) return ripiego();
+
+  const da = new Date(Date.now() - 120 * 24 * 3600 * 1000);
+  const [prodotti, aliasRows, frequenti] = await Promise.all([
+    prisma.product.findMany({
+      select: { id: true, prodotto: true, categoria: true, unita: true },
+      orderBy: [{ prodotto: "asc" }, { id: "asc" }],
+    }),
+    prisma.alias.findMany({
+      select: { termine: true, productId: true, usi: true },
+      orderBy: [{ usi: "desc" }, { updatedAt: "desc" }],
+    }),
+    prisma.movimento.groupBy({
+      by: ["productId"],
+      where: { tipo: "SCARICO", createdAt: { gte: da } },
+      _count: { _all: true },
+      orderBy: { _count: { productId: "desc" } },
+      take: 150,
+    }),
+  ]);
+  if (prodotti.length === 0) return ripiego();
+
+  const prodById = new Map(prodotti.map((p) => [p.id, p]));
+  const idxById = new Map(prodotti.map((p, i) => [p.id, i]));
+  const usoById = new Map(frequenti.map((f) => [f.productId, f._count._all]));
+  const conAlias = new Set(aliasRows.map((a) => a.productId));
+  const aliasEsatti = new Map(aliasRows.map((a) => [a.termine, a.productId]));
+  const aliasChiave = new Map<string, string>();
+  for (const a of aliasRows) {
+    const k = chiaveTermine(a.termine);
+    if (k && !aliasChiave.has(k)) aliasChiave.set(k, a.productId);
+  }
+  const indice = preparaIndice(prodotti);
+
+  const catalogo = prodotti
+    .map((p, i) => `${i + 1}\t${p.prodotto} | ${p.categoria}${p.unita ? ` | ${p.unita}` : ""}`)
+    .join("\n");
+  const piuUsati = frequenti.flatMap((f) => {
+    const i = idxById.get(f.productId);
+    return i === undefined ? [] : [`${i + 1}\t${prodotti[i].prodotto}\t(${f._count._all} volte)`];
+  });
+  const esempi = aliasRows
+    .slice(0, 200)
+    .flatMap((a) => (prodById.has(a.productId) ? [`"${a.termine}" → ${prodById.get(a.productId)!.prodotto}`] : []));
+
+  type VoceAI = {
+    testo?: string;
+    termine?: string;
+    qta?: number;
+    quantita_dubbia?: boolean;
+    idx?: number | null;
+    nome?: string | null;
+    alternative?: number[];
+    confidenza?: number;
+  };
+  let voci: VoceAI[];
+  let ignorate: string[];
+  try {
+    const out = await generaJSON({
+      uso: "scan", // modello migliore: capire bene vale più di qualche centesimo
+      system: SYSTEM_COMPRENDI,
+      contestoStabile: `CATALOGO:\n${catalogo}`,
+      parti: [
+        {
+          tipo: "testo",
+          testo:
+            (piuUsati.length ? `PRODOTTI CONSUMATI PIÙ SPESSO (indice<TAB>prodotto<TAB>scarichi negli ultimi 4 mesi):\n${piuUsati.join("\n")}\n\n` : "") +
+            (esempi.length ? `SOPRANNOMI GIÀ CONFERMATI DAI RAGAZZI:\n${esempi.join("\n")}\n\n` : "") +
+            `MESSAGGIO:\n"""\n${testo}\n"""`,
+        },
+      ],
+      schema: SCHEMA_COMPRENDI as unknown as Record<string, unknown>,
+      nomeSchema: "consumi",
+      maxTokens: Math.min(16000, 1500 + testo.length * 3),
+      sforzo: "low",
+    });
+    if (out.esito !== "ok") throw new Error("risposta AI non utilizzabile");
+    const parsed = JSON.parse(out.testo) as { voci?: VoceAI[]; ignorate?: string[] };
+    voci = (parsed.voci ?? []).slice(0, 150);
+    ignorate = (parsed.ignorate ?? []).filter((x) => typeof x === "string" && x.trim()).slice(0, 20);
+  } catch (e) {
+    console.error("consumi comprensione AI error", e);
+    return ripiego(`${aiErrorMessage(e).message} Ho usato la lettura semplice.`);
+  }
+
+  const valido = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= prodotti.length;
+  const perNome = new Map(prodotti.map((p, k) => [normalizzaTermine(p.prodotto), k + 1]));
+  const verifica = (idx: unknown, nome: string | null | undefined): number | null => {
+    const n = normalizzaTermine(nome ?? "");
+    if (!n) return null;
+    if (valido(idx) && normalizzaTermine(prodotti[idx - 1].prodotto) === n) return idx;
+    return perNome.get(n) ?? null;
+  };
+
+  const righe: RigaCompresa[] = [];
+  for (const v of voci) {
+    const termine = String(v.termine ?? "").trim().slice(0, 120);
+    const qta = Math.round(Number(v.qta) * 100) / 100;
+    if (!termine || !Number.isFinite(qta) || qta <= 0) continue;
+    const pul = pulisciTermine(termine);
+    const qtaDubbia = !!v.quantita_dubbia || pul.multiplo;
+    const r: RigaCompresa = {
+      termine,
+      qta,
+      raw: String(v.testo ?? termine).slice(0, 200),
+      productId: null,
+      prodotto: null,
+      categoria: null,
+      confidenza: 0,
+      fonte: "nessuno",
+      alternative: [],
+      confezione: pul.multiplo,
+      certo: false,
+      qtaDubbia,
+    };
+    const assegna = (id: string, conf: number, fonte: Fonte) => {
+      const p = prodById.get(id);
+      if (!p) return;
+      r.productId = p.id;
+      r.prodotto = p.prodotto;
+      r.categoria = p.categoria;
+      r.confidenza = conf;
+      r.fonte = fonte;
+    };
+    const altAI = (v.alternative ?? []).filter(valido).slice(0, 3).map((k) => prodotti[k - 1].id);
+
+    // 1) memoria dei ragazzi: vince sempre
+    const pidAlias = aliasEsatti.get(normalizzaTermine(termine)) ?? aliasChiave.get(chiaveTermine(termine));
+    const idxAI = verifica(v.idx, v.nome);
+    const idAI = idxAI ? prodotti[idxAI - 1].id : null;
+    const loc = abbinaLocale(pul.pulito, indice);
+    if (pidAlias && prodById.has(pidAlias)) {
+      assegna(pidAlias, 1, "alias");
+      r.certo = true;
+    } else if (loc && loc.score >= 1) {
+      // nome identico a un solo articolo
+      assegna(loc.productId, 1, "diretto");
+      r.certo = true;
+    } else if (idAI) {
+      const conf = Math.min(1, Math.max(0, Number(v.confidenza) || 0));
+      assegna(idAI, conf, "ai");
+      // Certo solo se l'AI è sicura E un segnale indipendente concorda:
+      //  - il confronto dei nomi trova proprio quel prodotto come unico candidato, oppure
+      //  - è un prodotto che il locale scarica davvero (o già confermato dai ragazzi)
+      //    e nessuna alternativa proposta è anch'essa di uso comune.
+      const accordoLocale = loc?.productId === idAI;
+      const usato = (usoById.get(idAI) ?? 0) >= 2 || conAlias.has(idAI);
+      const rivale = altAI.some((id) => (usoById.get(id) ?? 0) >= Math.max(2, (usoById.get(idAI) ?? 0) / 3));
+      r.certo = conf >= 0.9 && (accordoLocale || (usato && !rivale));
+    } else if (loc) {
+      // l'AI non ha trovato nulla ma il nome porta a un solo articolo: proposta da confermare
+      assegna(loc.productId, loc.score, "diretto");
+    }
+    r.alternative = altAI.filter((id) => id !== r.productId);
+    if (r.qtaDubbia) r.certo = false;
+    righe.push(r);
+  }
+  return { righe, ignorate, aiAttiva: true };
+}

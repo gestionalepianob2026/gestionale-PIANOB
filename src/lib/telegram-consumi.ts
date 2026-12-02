@@ -15,7 +15,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bloccaGiacenze } from "@/lib/giacenza";
 import { cercaProdotti, normalizzaTermine, parseMessaggio, pulisciTermine } from "@/lib/consumi";
-import { abbinaRighe } from "@/lib/abbina-consumi";
+import { comprendiMessaggio } from "@/lib/abbina-consumi";
 import { eBolla, gestisciBolla, gestisciCallbackBolla, type TgMessaggioMedia } from "@/lib/telegram-bolle";
 import { bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
 import { codiceAttivazioneTelegram, usaInvitoTelegram } from "@/lib/impostazioni";
@@ -56,8 +56,8 @@ export type TgUpdate = {
 };
 
 const QTA_MAX_AUTO = 60; // sopra questa quantità si chiede conferma (refuso tipo "coca 33")
-const MAX_RIGHE = 30;
-const MAX_IN_ATTESA = 10;
+const MAX_RIGHE = 60;
+const MAX_IN_ATTESA = 25;
 const FINESTRA_ANNULLO_MS = 24 * 3600 * 1000;
 
 const nomeUtente = (u?: TgUser) =>
@@ -229,8 +229,11 @@ type Decisione =
   | { tipo: "saltata" };
 
 async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Promise<void> {
-  const { righe: parsed } = parseMessaggio(testo.slice(0, 2000));
-  if (parsed.length === 0) return; // chiacchiere: nessuna risposta
+  // filtro rapido: senza nemmeno una cifra o una quantità a parole è chiacchiera
+  const forseConsumi =
+    parseMessaggio(testo.slice(0, 4000)).righe.length > 0 ||
+    /(un[oa]?|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|mezz[oa]|paio)/i.test(testo);
+  if (!forseConsumi) return;
 
   const gia = await prisma.telegramMessaggio.findUnique({
     where: { chatId_messageId: { chatId, messageId: m.message_id } },
@@ -238,27 +241,27 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
   });
   if (gia) return;
 
-  const righe = parsed.slice(0, MAX_RIGHE);
-  const { righe: abbinate } = await abbinaRighe(righe);
+  const capito = await comprendiMessaggio(testo.slice(0, 4000), parseMessaggio);
+  if (capito.righe.length === 0 && capito.ignorate.length === 0) return; // nessun prodotto nel messaggio
+  const abbinate = capito.righe.slice(0, MAX_RIGHE);
+  const oltre = capito.righe.length - abbinate.length;
   const catalogo = await prisma.product.findMany({ select: { id: true, prodotto: true } });
 
   let inAttesa = 0;
   const decisioni: Decisione[] = abbinate.map((r) => {
-    const sicuro =
-      !!r.productId &&
-      r.qta <= QTA_MAX_AUTO &&
-      // "1 ct prosecco": un cartone sono più bottiglie, la quantità va confermata
-      !r.confezione &&
-      // L'AI da sola non basta: può essere sicura al 95% e sbagliare formato
-      // (es. «san pell» 25 cl invece di 50 cl). Propone, ma decide un tocco.
-      (r.fonte === "alias" || r.fonte === "diretto");
+    // certo = memoria dei ragazzi, nome inequivocabile, oppure AI sicura con
+    // un secondo segnale che concorda (vedi comprendiMessaggio). Quantità
+    // strane o cartoni si confermano sempre.
+    const sicuro = !!r.productId && r.certo && r.qta <= QTA_MAX_AUTO;
     if (sicuro) return { tipo: "auto", productId: r.productId! };
 
     const candidati = [
       ...new Set([
         ...(r.productId ? [r.productId] : []),
         ...r.alternative,
-        ...cercaProdotti(catalogo, pulisciTermine(r.termine).pulito, 4).map((p) => p.id),
+        // con l'AI attiva le proposte sono già ragionate: la ricerca per
+        // somiglianza aggiungerebbe solo rumore ("sprite" → "Spring")
+        ...(capito.aiAttiva ? [] : cercaProdotti(catalogo, pulisciTermine(r.termine).pulito, 4).map((p) => p.id)),
       ]),
     ].slice(0, 4);
     if (candidati.length === 0 || inAttesa >= MAX_IN_ATTESA) return { tipo: "saltata" };
@@ -305,6 +308,15 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
           });
         }
       }
+      // voci non capite e voci oltre il limite: si mostrano, non si perdono in silenzio
+      for (const t of capito.ignorate)
+        await tx.telegramRiga.create({
+          data: { messaggioId: msg.id, termine: t.slice(0, 200), qta: 0, stato: "NON_CAPITA" },
+        });
+      if (oltre > 0)
+        await tx.telegramRiga.create({
+          data: { messaggioId: msg.id, termine: `altre ${oltre} voci`, qta: 0, stato: "TROPPE" },
+        });
       return msg.id;
     },
     { timeout: 30_000, maxWait: 10_000 },
@@ -357,7 +369,7 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
   const [prodotti, movimenti] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: [...ids] } },
-      select: { id: true, prodotto: true, sogliaMin: true },
+      select: { id: true, prodotto: true, sogliaMin: true, quantita: true },
     }),
     prisma.movimento.findMany({
       where: { id: { in: msg.righe.flatMap((r) => (r.movimentoId ? [r.movimentoId] : [])) } },
@@ -370,6 +382,7 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
   const linee: string[] = [];
   const tastiera: Tastiera = [];
   let applicate = 0;
+  let nAttesa = 0;
   for (const r of msg.righe) {
     const p = r.productId ? prod.get(r.productId) : undefined;
     const q = fmt(r.qta);
@@ -388,15 +401,23 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
         ? `
    ⚠️ scarico ${q} pezzo/i: se il cartone/confezione ne contiene di più, correggi dal gestionale`
         : "";
-      linee.push(`⏳ ${q} × «${termine}» — quale prodotto?${avviso}`);
-      for (const c of elencoCandidati(r.candidati)) {
-        const cp = prod.get(c);
-        if (cp)
-          tastiera.push([{ text: `«${r.termine}» → ${cp.prodotto}`.slice(0, 60), callback_data: `r:${r.id}:${c}` }]);
-      }
-      tastiera.push([{ text: `Salta «${r.termine}»`.slice(0, 60), callback_data: `x:${r.id}` }]);
+      const cand = elencoCandidati(r.candidati).flatMap((c) => (prod.get(c) ? [prod.get(c)!] : []));
+      nAttesa++;
+      linee.push(`⏳ <b>${nAttesa}.</b> ${q} × «${termine}» — quale prodotto?${avviso}`);
+      cand.forEach((cp, k) =>
+        linee.push(`   ${k + 1}) ${escapeHtml(cp.prodotto)} <i>(in magazzino ${fmt(cp.quantita)})</i>`),
+      );
+      // un pulsante per proposta, numerato come nel testo (i nomi lunghi si troncano)
+      cand.forEach((cp, k) =>
+        tastiera.push([{ text: `${nAttesa}.${k + 1}  ${cp.prodotto}`.slice(0, 48), callback_data: `r:${r.id}:${cp.id}` }]),
+      );
+      tastiera.push([{ text: `${nAttesa}  ✖ salta «${r.termine}»`.slice(0, 48), callback_data: `x:${r.id}` }]);
+    } else if (r.stato === "NON_CAPITA") {
+      linee.push(`❓ Non ho capito «${termine}»: riscrivilo con quantità e prodotto (es. <code>2 coca zero</code>)`);
+    } else if (r.stato === "TROPPE") {
+      linee.push(`⚠️ Messaggio troppo lungo: ${termine} non lette. Mandatele in un messaggio a parte.`);
     } else {
-      linee.push(`⏭ ${q} × «${termine}» — non scaricato (prodotto non trovato)`);
+      linee.push(`⏭ ${q} × «${termine}» — non scaricato${r.candidati ? " (saltato)" : " — non c'è in magazzino (se esiste, aggiungilo dal gestionale)"}`);
     }
   }
 
