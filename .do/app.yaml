@@ -17,7 +17,7 @@ services:
     environment_slug: node-js
     # L'installazione (npm ci + prisma generate) la fa il buildpack Node in automatico.
     # Qui: crea/aggiorna le tabelle sul DB, poi builda Next.
-    build_command: npx prisma db push && npm run build
+    build_command: npm run build
     run_command: npm run start
     http_port: 8080 # DigitalOcean passa PORT=8080, "next start" lo legge da solo
     instance_size_slug: apps-s-1vcpu-0.5gb # piano Basic ~5 $/mese, sempre acceso
