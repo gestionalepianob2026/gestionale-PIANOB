@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { fmtEur, fmtNum, prezzoLordo, valoreRiga, isLow, type ProductDTO } from "@/lib/format";
-import { IconClose, IconSearch } from "@/components/icons";
+import { IconBox, IconClose, IconSearch } from "@/components/icons";
+import { Tessera, ui } from "@/components/ui";
 
 // Tabella a tutto schermo in stile foglio Excel: tutte le colonne, griglia,
 // intestazione fissa, prima colonna fissa. Mostra tutte le righe filtrate.
@@ -36,14 +37,17 @@ export function TabellaSchermoIntero({
 
   const totale = rows.reduce((s, p) => s + valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita), 0);
   const th =
-    "sticky top-0 z-20 border border-line bg-tint px-3 py-2 text-left text-[12px] font-semibold tracking-wide text-muted whitespace-nowrap";
+    "sticky top-0 z-20 border border-brand-dark/30 bg-brand px-3 py-2 text-left text-[12px] font-semibold tracking-wide text-ink whitespace-nowrap";
   const td = "border border-line px-3 py-1.5 align-top";
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-        <h2 className="text-[20px] font-semibold">Inventario</h2>
-        <span className="text-[13px] text-muted2">
+      <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${ui.testata}`}>
+        <Tessera grande>
+          <IconBox width={20} height={20} />
+        </Tessera>
+        <h2 className="text-[20px] font-semibold tracking-tight">Inventario</h2>
+        <span className="text-[13px] tabular-nums text-slate">
           {rows.length} articoli · {fmtEur(totale)} valore
         </span>
         <div className="relative ml-auto w-full max-w-md">
@@ -56,12 +60,12 @@ export function TabellaSchermoIntero({
             value={search}
             onChange={(e) => onSearch(e.target.value)}
             placeholder="Cerca prodotto, fornitore…"
-            className="w-full rounded-lg border border-line bg-tint py-2 pl-9 pr-3 text-[14px] outline-none focus:border-ink/30 focus:bg-white"
+            className={`${ui.input} py-2 pl-9 pr-3`}
           />
         </div>
         <button
           onClick={onClose}
-          className="flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90"
+          className={`${ui.btnPrimario} py-2`}
         >
           <IconClose width={16} height={16} /> Chiudi
         </button>
@@ -92,7 +96,7 @@ export function TabellaSchermoIntero({
                 <tr
                   key={p.id}
                   onClick={() => onSelect(p.id)}
-                  className={`cursor-pointer hover:bg-brand/10 ${i % 2 ? "bg-tint/60" : "bg-white"}`}
+                  className={`cursor-pointer hover:bg-brand/15 ${i % 2 ? "bg-line2" : "bg-white"}`}
                 >
                   <td className={`${td} sticky left-0 z-10 min-w-[320px] bg-inherit font-medium`}>
                     {p.prodotto}

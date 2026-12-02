@@ -7,7 +7,9 @@ import {
   IconClose,
   IconSpinner,
   IconAlert,
+  IconDoc,
 } from "@/components/icons";
+import { Tessera, ui } from "@/components/ui";
 
 type Fonte = "alias" | "diretto" | "ai" | "nessuno";
 type RigaConsumo = {
@@ -178,20 +180,27 @@ export function MessaggioTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[13px] text-muted2">
+      <section className={ui.card}>
+      <div className={`flex items-start gap-3 px-5 py-3.5 ${ui.testata}`}>
+        <Tessera>
+          <IconDoc width={15} height={15} />
+        </Tessera>
+      <p className="text-[12.5px] leading-snug text-slate">
         Incolla qui il messaggio dei ragazzi con i prodotti consumati (uno per
-        riga, es. <span className="font-medium text-muted">12 san pell</span>).
+        riga, es. <span className="rounded bg-white/70 px-1 font-semibold text-ink">12 san pell</span>).
         L&apos;AI riconosce i soprannomi e prepara lo scarico; tu controlli e
         confermi.
       </p>
+      </div>
 
+      <div className="flex flex-col gap-3 px-5 py-4">
       <div className="relative">
         <textarea
           value={testo}
           onChange={(e) => setTesto(e.target.value)}
           rows={6}
           placeholder={ESEMPIO}
-          className="w-full resize-y rounded-xl border border-line bg-tint px-3.5 py-3 text-[14px] leading-relaxed outline-none transition focus:border-ink/30 focus:bg-white"
+          className={`${ui.input} resize-y py-3 font-mono text-[13.5px] leading-relaxed`}
         />
       </div>
 
@@ -199,7 +208,7 @@ export function MessaggioTab({
         <button
           onClick={analizza}
           disabled={analyzing || !testo.trim()}
-          className="flex items-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-ink/90 disabled:opacity-50"
+          className={`${ui.btnPrimario} px-5 text-[14px]`}
         >
           {analyzing && <IconSpinner width={17} height={17} />}
           Analizza messaggio
@@ -213,29 +222,32 @@ export function MessaggioTab({
               setInfo(null);
               setError(null);
             }}
-            className="text-[13px] font-medium text-muted hover:text-ink"
+            className="rounded-lg px-2.5 py-2 text-[13px] font-semibold text-muted transition hover:bg-line2 hover:text-ink"
           >
             Pulisci
           </button>
         )}
       </div>
+      </div>
+      </section>
 
       {error && (
-        <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
+        <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
           {error}
         </p>
       )}
       {info && (
-        <p className="flex items-start gap-2 rounded-lg bg-warnbg px-3 py-2 text-[13px] font-medium text-warn">
+        <p className="flex items-start gap-2 rounded-xl border border-warn/20 bg-warnbg px-3.5 py-2.5 text-[13px] font-medium text-warn">
           <IconAlert width={15} height={15} className="mt-0.5 shrink-0" />
           {info}
         </p>
       )}
 
       {righe && (
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[14px] font-semibold">
+        <div className="flex flex-col gap-3">
+          <section className={ui.card}>
+          <div className={`flex items-center justify-between gap-2 px-4 py-3 sm:px-5 ${ui.testata}`}>
+            <h3 className="text-[15px] font-semibold tracking-tight text-ink">
               {righe.length} righe riconosciute
             </h3>
             {daAbbinare > 0 && (
@@ -245,14 +257,15 @@ export function MessaggioTab({
             )}
           </div>
 
+          <div className="flex flex-col divide-y divide-line2">
           {righe.map((r, i) => {
             const prod = r.productId ? byId.get(r.productId) : null;
             const nuova = prod ? Math.max(0, prod.quantita - r.qta) : null;
             return (
               <div
                 key={i}
-                className={`rounded-2xl border bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,.04)] ${
-                  r.productId ? "border-line" : "border-danger/40"
+                className={`px-4 py-3 sm:px-5 ${
+                  r.productId ? (i % 2 === 1 ? ui.zebra : "") : "border-l-4 border-l-danger bg-danger/5"
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -262,25 +275,25 @@ export function MessaggioTab({
                     min={0}
                     value={r.qta}
                     onChange={(e) => setQta(i, e.target.value)}
-                    className="w-16 rounded-lg border border-line bg-tint px-2 py-2 text-center text-[15px] font-semibold tabular-nums outline-none focus:border-ink/30 focus:bg-white"
+                    className={`${ui.input} w-16 shrink-0 px-2 py-2 text-center text-[15px] font-semibold tabular-nums`}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[12px] text-muted2">
                       «{r.termine}»
                     </p>
                     {r.prodotto ? (
-                      <p className="truncate text-[14px] font-medium">
+                      <p className="truncate text-[14px] font-semibold text-ink">
                         {r.prodotto}
                       </p>
                     ) : (
-                      <p className="text-[14px] font-medium text-danger">
+                      <p className="text-[14px] font-semibold text-danger">
                         Nessun prodotto abbinato
                       </p>
                     )}
                     <div className="mt-0.5 flex items-center gap-2">
                       <FonteBadge fonte={r.fonte} conf={r.confidenza} matched={!!r.productId} />
                       {nuova !== null && (
-                        <span className="text-[11.5px] text-muted2">
+                        <span className="text-[11.5px] tabular-nums text-muted2">
                           {fmtNum(prod!.quantita)} → {fmtNum(nuova)}
                         </span>
                       )}
@@ -289,13 +302,13 @@ export function MessaggioTab({
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       onClick={() => setPickerFor(i)}
-                      className="rounded-lg border border-line px-2.5 py-2 text-[12px] font-semibold text-muted transition hover:border-ink/20 hover:text-ink"
+                      className={r.productId ? `${ui.btnSecondario} px-2.5 text-[12px]` : `${ui.btnPrimario} px-2.5 py-2 text-[12px]`}
                     >
                       {r.productId ? "Cambia" : "Scegli"}
                     </button>
                     <button
                       onClick={() => rimuovi(i)}
-                      className="grid size-8 place-items-center rounded-lg text-muted2 hover:bg-line2 hover:text-danger"
+                      className="grid size-8 place-items-center rounded-lg text-muted2 transition hover:bg-danger/10 hover:text-danger"
                     >
                       <IconClose width={15} height={15} />
                     </button>
@@ -304,9 +317,11 @@ export function MessaggioTab({
               </div>
             );
           })}
+          </div>
+          </section>
 
           {ignorate.length > 0 && (
-            <details className="rounded-xl border border-line bg-tint px-3.5 py-2.5">
+            <details className={`${ui.card} px-4 py-3`}>
               <summary className="cursor-pointer text-[12.5px] font-medium text-muted">
                 {ignorate.length} righe ignorate (senza quantità)
               </summary>
@@ -323,7 +338,7 @@ export function MessaggioTab({
           <button
             onClick={applica}
             disabled={applying || pronte.length === 0}
-            className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${ui.btnPrimario} mt-1 py-3.5 text-[15px] disabled:cursor-not-allowed`}
           >
             {applying && <IconSpinner width={18} height={18} />}
             Sottrai dal magazzino ({pronte.length})

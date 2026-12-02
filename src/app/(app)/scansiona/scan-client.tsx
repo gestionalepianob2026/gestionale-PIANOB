@@ -15,6 +15,7 @@ import {
   IconAlert,
   IconDoc,
 } from "@/components/icons";
+import { PageHeader, Tessera, ui } from "@/components/ui";
 
 type Candidato = { id: string; prodotto: string; quantita: number };
 type Fonte = "memoria" | "nome" | "ai" | "simile" | "nessuno" | "manuale";
@@ -76,7 +77,16 @@ function daDecidere(r: Riga) {
 }
 
 const inputCls =
-  "w-full rounded-[9px] border border-line bg-tint px-3 py-2 text-[13.5px] text-ink outline-none transition focus:border-ink/30 focus:bg-white tabular-nums";
+  "w-full min-w-0 rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink outline-none transition placeholder:text-muted2 focus:border-ink/40 tabular-nums";
+
+// pillole di stato: verde = riconosciuto, giallo = da controllare, grigio = neutro
+const pill = "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wide ring-1";
+const pillOk = "bg-ok/10 text-ok ring-ok/25";
+const pillWarn = "bg-warnbg text-[#92400e] ring-warn/35";
+const pillNeutro = "bg-line2 text-muted ring-line";
+const avvisoWarn = "rounded-2xl border border-warn/35 bg-warnbg/70 px-4 py-3 text-[12.5px] text-[#92400e]";
+const avvisoErrore =
+  "flex items-start gap-2 rounded-2xl border border-danger/25 bg-danger/10 px-4 py-3 text-[13px] font-medium text-danger";
 
 const ACCEPT =
   "image/*,application/pdf,.pdf,.xlsx,.csv,.txt,.xml,.p7m";
@@ -357,16 +367,21 @@ export function ScanClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="text-[30px] font-semibold tracking-tight">Scansiona bolla</h1>
-      <p className="mt-1 text-[13px] text-muted2">
-        Carica foto (anche scritte a mano), PDF, Excel/CSV o fattura elettronica
-        XML: il software legge le righe e le carica sugli articoli già in
-        magazzino. Tu controlli e confermi.
-      </p>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <PageHeader
+        icona={<IconScan width={20} height={20} />}
+        titolo="Scansiona bolla"
+        sottotitolo={
+          <>
+            Carica foto (anche scritte a mano), PDF, Excel/CSV o fattura elettronica
+            XML: il software legge le righe e le carica sugli articoli già in
+            magazzino. Tu controlli e confermi.
+          </>
+        }
+      />
 
       {!aiEnabled && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warnbg/60 px-4 py-3 text-[12.5px] text-[#92400e]">
+        <div className={`flex items-start gap-2.5 ${avvisoWarn}`}>
           <IconAlert width={16} height={16} className="mt-0.5 shrink-0" />
           <span>
             La lettura AI non è attiva (manca la chiave API sul server).
@@ -386,47 +401,56 @@ export function ScanClient({
       />
 
       {!righe && (
-        <div className="mt-5">
+        <div>
           {files.length === 0 ? (
             <button
               onClick={() => fileRef.current?.click()}
               disabled={preparing}
-              className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line bg-tint py-16 text-center transition hover:border-ink/30"
+              className="group flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-ink/15 bg-white px-4 py-14 text-center shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-brand-dark hover:bg-brand/10 sm:py-16"
             >
-              <span className="grid size-14 place-items-center rounded-2xl bg-brand text-black">
+              <span className="grid size-14 place-items-center rounded-2xl bg-ink text-brand shadow-sm transition group-hover:scale-105">
                 {preparing ? <IconSpinner width={26} height={26} /> : <IconCamera width={26} height={26} />}
               </span>
-              <span className="text-[15px] font-semibold">
+              <span className="text-[15.5px] font-semibold text-ink">
                 Carica foto, PDF, Excel o fattura XML
               </span>
-              <span className="px-4 text-[12.5px] text-muted2">
+              <span className="max-w-md text-[12.5px] leading-snug text-muted2">
                 Puoi selezionare più foto/pagine dello stesso documento · galleria, fotocamera o file
               </span>
             </button>
           ) : (
-            <div className="rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+            <section className={ui.card}>
+              <div className={`flex items-center gap-2 px-4 py-3 sm:px-5 ${ui.testata}`}>
+                <Tessera>
+                  <IconDoc width={15} height={15} />
+                </Tessera>
+                <span className="text-[13px] font-semibold tabular-nums text-ink">
+                  {files.length}/{MAX_FILES}
+                </span>
+              </div>
+              <div className="p-4 sm:p-5">
               <ul className="flex flex-col gap-2">
                 {files.map((f, i) => {
                   const src = previews[f.name + f.size];
                   return (
-                    <li key={i} className="flex items-center gap-3 rounded-xl bg-tint p-2.5">
+                    <li key={i} className="flex items-center gap-3 rounded-xl border border-line bg-line2/40 p-2.5">
                       {src ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={src} alt="" className="size-14 rounded-lg object-cover" />
+                        <img src={src} alt="" className="size-14 rounded-lg object-cover ring-1 ring-line" />
                       ) : (
-                        <span className="grid size-14 place-items-center rounded-lg bg-white text-ink">
+                        <span className="grid size-14 place-items-center rounded-lg bg-ink text-brand">
                           <IconDoc width={22} height={22} />
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-semibold">{f.name}</p>
-                        <p className="text-[11.5px] text-muted2">
+                        <p className="truncate text-[13.5px] font-semibold text-ink">{f.name}</p>
+                        <p className="text-[11.5px] tabular-nums text-muted2">
                           {(f.size / 1024 / 1024).toFixed(2)} MB
                         </p>
                       </div>
                       <button
                         onClick={() => removeFile(i)}
-                        className="grid size-8 place-items-center rounded-lg text-muted2 hover:bg-line2 hover:text-danger"
+                        className="grid size-9 place-items-center rounded-lg text-muted2 transition hover:bg-danger/10 hover:text-danger"
                         aria-label="Rimuovi file"
                       >
                         <IconClose width={15} height={15} />
@@ -440,7 +464,7 @@ export function ScanClient({
                   <button
                     onClick={() => fileRef.current?.click()}
                     disabled={preparing || analyzing}
-                    className="flex items-center gap-2 rounded-xl border border-line px-4 py-3 text-[13px] font-semibold text-slate transition hover:bg-line2"
+                    className={`${ui.btnSecondario} px-4 py-3`}
                   >
                     {preparing ? <IconSpinner width={16} height={16} /> : <IconPlus width={16} height={16} />}
                     Aggiungi pagina/file
@@ -449,7 +473,7 @@ export function ScanClient({
                 <button
                   onClick={analyze}
                   disabled={analyzing || preparing}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
+                  className={`${ui.btnPrimario} flex-1 py-3 text-[15px]`}
                 >
                   {analyzing ? (
                     <>
@@ -463,24 +487,27 @@ export function ScanClient({
                 </button>
               </div>
               {error && (
-                <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
-                  {error}
+                <p className={`mt-3 ${avvisoErrore}`}>
+                  <IconAlert width={15} height={15} className="mt-0.5 shrink-0" />
+                  <span>{error}</span>
                 </p>
               )}
-            </div>
+              </div>
+            </section>
           )}
         </div>
       )}
 
       {righe && (
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {fonte === "xml" && (
-            <p className="rounded-xl bg-ok/10 px-4 py-2.5 text-[12.5px] font-medium text-ok">
-              Fattura elettronica letta direttamente dal file: dati esatti, nessuna stima.
+            <p className="flex items-start gap-2 rounded-2xl border border-ok/25 bg-ok/10 px-4 py-3 text-[12.5px] font-medium text-ok">
+              <IconCheck width={15} height={15} className="mt-0.5 shrink-0" />
+              <span>Fattura elettronica letta direttamente dal file: dati esatti, nessuna stima.</span>
             </p>
           )}
           {avvisi.length > 0 && (
-            <div className="flex flex-col gap-1.5 rounded-xl border border-warn/30 bg-warnbg/60 px-4 py-3 text-[12.5px] text-[#92400e]">
+            <div className={`flex flex-col gap-1.5 ${avvisoWarn}`}>
               {avvisi.map((a, i) => (
                 <p key={i} className="flex items-start gap-2">
                   <IconAlert width={15} height={15} className="mt-0.5 shrink-0" />
@@ -490,7 +517,8 @@ export function ScanClient({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] sm:grid-cols-3">
+          <div className={`${ui.card} relative grid grid-cols-1 gap-3 p-4 pt-5 sm:grid-cols-3 sm:p-5 sm:pt-6`}>
+            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand via-brand/50 to-transparent" />
             <MetaField label="N. documento">
               <input
                 value={meta.numero}
@@ -523,7 +551,7 @@ export function ScanClient({
           </datalist>
 
           {inSospeso.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warnbg/70 px-4 py-3 text-[12.5px] text-[#92400e]">
+            <div className={`flex flex-wrap items-center gap-3 ${avvisoWarn}`}>
               <IconAlert width={16} height={16} className="shrink-0" />
               <span className="min-w-0 flex-1">
                 <b>{inSospeso.length}</b> {inSospeso.length === 1 ? "riga da confermare" : "righe da confermare"}: controlla
@@ -535,7 +563,7 @@ export function ScanClient({
                     rs!.map((r) => (daDecidere(r) ? (r.productId ? { ...r, certo: true } : { ...r, nuovoConfermato: true }) : r)),
                   )
                 }
-                className="rounded-lg border border-warn/40 bg-white px-3 py-1.5 text-[12px] font-semibold text-[#92400e] hover:bg-warnbg"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-2 text-[12px] font-semibold text-brand transition hover:bg-ink/90"
               >
                 Accetta tutte le proposte
               </button>
@@ -553,31 +581,40 @@ export function ScanClient({
               return (
                 <div
                   key={i}
-                  className={`rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] ${
+                  className={`overflow-hidden rounded-2xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] ${
                     sospesa ? "border-warn ring-2 ring-warn/20" : r.dubbia ? "border-warn/60" : "border-line"
                   }`}
                 >
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-[11px] font-semibold tracking-wide text-muted2">
-                      RIGA {i + 1}
+                  <div
+                    className={`flex items-center justify-between gap-2 border-b px-4 py-2.5 ${
+                      sospesa || r.dubbia
+                        ? "border-warn/30 bg-gradient-to-r from-warnbg via-warnbg/50 to-white"
+                        : ui.testata
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2 truncate text-[11px] font-semibold tracking-wide text-ink">
+                      <span className="shrink-0 rounded-md bg-ink px-1.5 py-0.5 text-[10.5px] tabular-nums text-brand">
+                        RIGA {i + 1}
+                      </span>
                       {r.testoOriginale && r.testoOriginale !== r.prodotto ? (
-                        <span className="ml-2 font-normal normal-case tracking-normal" title="Come è scritto sul documento">
+                        <span className="min-w-0 truncate font-normal normal-case tracking-normal text-slate" title="Come è scritto sul documento">
                           “{r.testoOriginale}”{r.codice ? ` · cod. ${r.codice}` : ""}
                         </span>
                       ) : r.codice ? (
-                        <span className="ml-2 font-normal tracking-normal">cod. {r.codice}</span>
+                        <span className="min-w-0 truncate font-normal tracking-normal text-slate">cod. {r.codice}</span>
                       ) : null}
                     </span>
                     <button
                       onClick={() => removeRiga(i)}
-                      className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-danger hover:underline"
+                      className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-danger transition hover:bg-danger/10"
                     >
                       <IconTrash width={14} height={14} /> Rimuovi
                     </button>
                   </div>
 
+                  <div className="p-4">
                   {r.dubbia && r.nota && (
-                    <p className="mb-2.5 flex items-start gap-2 rounded-lg bg-warnbg px-3 py-2 text-[12px] font-medium text-[#92400e]">
+                    <p className="mb-2.5 flex items-start gap-2 rounded-xl border border-warn/30 bg-warnbg px-3 py-2 text-[12px] font-medium text-[#92400e]">
                       <IconAlert width={14} height={14} className="mt-0.5 shrink-0" />
                       {r.nota}
                     </p>
@@ -595,14 +632,14 @@ export function ScanClient({
                     />
 
                     {/* Abbinamento al magazzino */}
-                    <div className={`rounded-xl px-3 py-2.5 ${sospesa ? "bg-warnbg/60" : "bg-tint"}`}>
+                    <div
+                      className={`rounded-xl border px-3 py-2.5 ${
+                        sospesa ? "border-warn/35 bg-warnbg/60" : prod && r.certo ? "border-ok/20 bg-ok/[.04]" : "border-line bg-line2/40"
+                      }`}
+                    >
                       {prod ? (
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                              r.certo ? "bg-ok/10 text-ok" : "bg-warn/15 text-[#92400e]"
-                            }`}
-                          >
+                          <span className={`${pill} ${r.certo ? pillOk : pillWarn}`}>
                             {!r.certo
                               ? "DA CONFERMARE"
                               : r.fonte === "memoria"
@@ -611,19 +648,15 @@ export function ScanClient({
                                   ? "RICONOSCIUTO DALL'AI"
                                   : "IN MAGAZZINO"}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
                             {prod.prodotto}
                           </span>
-                          <span className="text-[12px] tabular-nums text-muted2">
+                          <span className="rounded-md bg-white px-1.5 py-0.5 text-[12px] tabular-nums text-slate ring-1 ring-line">
                             {fmtNum(prod.quantita)} → {fmtQta(Math.round((prod.quantita + pezzi) * 1000) / 1000, prod.unita)}
                           </span>
                         </div>
                       ) : (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                            sospesa ? "bg-warn/15 text-[#92400e]" : "bg-line2 text-muted"
-                          }`}
-                        >
+                        <span className={`${pill} ${sospesa ? pillWarn : pillNeutro}`}>
                           {sospesa ? "NUOVO ARTICOLO? CONTROLLA I SIMILI" : "NUOVO ARTICOLO"}
                         </span>
                       )}
@@ -637,7 +670,7 @@ export function ScanClient({
                         {prod && !r.certo && (
                           <button
                             onClick={() => setRiga(i, { certo: true })}
-                            className="flex items-center gap-1 rounded-lg bg-ink px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-ink/85"
+                            className="flex items-center gap-1 rounded-lg bg-ink px-2.5 py-1.5 text-[11.5px] font-semibold text-brand transition hover:bg-ink/90"
                           >
                             <IconCheck width={13} height={13} /> Sì, è questo
                           </button>
@@ -655,7 +688,7 @@ export function ScanClient({
                                 ],
                               })
                             }
-                            className="max-w-full truncate rounded-lg border border-line bg-white px-2 py-1 text-[11.5px] font-medium text-slate transition hover:border-ink/30"
+                            className="max-w-full truncate rounded-full border border-line bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-slate transition hover:border-ink/30 hover:text-ink"
                             title={`Usa: ${c.prodotto}`}
                           >
                             {c.prodotto}
@@ -663,7 +696,7 @@ export function ScanClient({
                         ))}
                         <button
                           onClick={() => setPickerFor(i)}
-                          className="rounded-lg border border-line bg-white px-2 py-1 text-[11.5px] font-semibold text-muted transition hover:border-ink/30 hover:text-ink"
+                          className="rounded-full border border-ink/15 bg-brand/40 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink transition hover:bg-brand"
                         >
                           {prod ? "Cerca un altro" : "Cerca in magazzino"}
                         </button>
@@ -680,7 +713,7 @@ export function ScanClient({
                                     : r.candidati,
                               })
                             }
-                            className="rounded-lg px-2 py-1 text-[11.5px] font-medium text-muted2 hover:text-danger"
+                            className="rounded-full px-2.5 py-1.5 text-[11.5px] font-medium text-muted2 transition hover:bg-danger/10 hover:text-danger"
                           >
                             Crea come nuovo
                           </button>
@@ -689,7 +722,7 @@ export function ScanClient({
                     </div>
 
                     {!prod && (
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                         <select
                           value={r.categoria}
                           onChange={(e) => setRiga(i, { categoria: e.target.value, tipologia: "" })}
@@ -721,12 +754,12 @@ export function ScanClient({
                           value={r.fornitore}
                           onChange={(e) => setRiga(i, { fornitore: e.target.value })}
                           placeholder="Fornitore"
-                          className={inputCls}
+                          className={`${inputCls} col-span-2 sm:col-span-1`}
                         />
                       </div>
                     )}
 
-                    <div className="grid grid-cols-5 gap-2.5">
+                    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                       <LabeledMini label="Quantità">
                         <input
                           inputMode="decimal"
@@ -748,7 +781,7 @@ export function ScanClient({
                           inputMode="decimal"
                           value={r.fattore}
                           onChange={(e) => setRiga(i, { fattore: e.target.value })}
-                          className={`${inputCls} ${fatt !== 1 ? "!border-ink/30 !bg-white font-semibold" : ""}`}
+                          className={`${inputCls} ${fatt !== 1 ? "!border-brand-dark !bg-brand/25 font-semibold" : ""}`}
                           title="Quanti pezzi del magazzino ci sono in 1 unità del documento (es. cartone da 6 → 6)"
                         />
                       </LabeledMini>
@@ -771,7 +804,7 @@ export function ScanClient({
                       </LabeledMini>
                     </div>
                     {(fatt !== 1 || (r.pezziPerConfezione && r.pezziPerConfezione !== fatt)) && (
-                      <p className="text-[11.5px] text-muted2">
+                      <p className="rounded-xl bg-line2/50 px-3 py-2 text-[11.5px] tabular-nums text-muted2">
                         {fatt !== 1 ? (
                           <>
                             Carico <b className="text-ink">{fmtNum(pezzi)} pezzi</b> ({fmtNum(q)} {r.um || "unità"} × {fmtNum(fatt)})
@@ -791,28 +824,30 @@ export function ScanClient({
                       </p>
                     )}
                   </div>
+                  </div>
                 </div>
               );
             })}
             <button
               onClick={() => setRighe((rs) => [...rs!, { ...empty(), categoria: categorie[0] ?? "" }])}
-              className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-line py-3 text-[13px] font-semibold text-slate transition hover:border-ink/30 hover:bg-tint"
+              className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 bg-white py-3 text-[13px] font-semibold text-ink transition hover:border-brand-dark hover:bg-brand/10"
             >
               <IconPlus width={16} height={16} /> Aggiungi riga
             </button>
           </div>
 
           {error && (
-            <p className="rounded-lg bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
-              {error}
+            <p className={avvisoErrore}>
+              <IconAlert width={15} height={15} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
             </p>
           )}
 
-          <div className="flex items-center justify-between rounded-xl bg-tint px-4 py-3 text-[13px]">
-            <span className="text-muted2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-ink px-4 py-3.5 text-[13px] text-white shadow-sm sm:px-5">
+            <span className="tabular-nums text-white/60">
               {nAgg} in giacenza · {nNuovi} nuovi
             </span>
-            <span className="font-semibold tabular-nums">
+            <span className="font-semibold tabular-nums text-brand">
               Totale IVA incl. ≈ {totale.toFixed(2).replace(".", ",")} €
             </span>
           </div>
@@ -820,14 +855,14 @@ export function ScanClient({
           <div className="flex flex-wrap gap-3">
             <button
               onClick={reset}
-              className="flex items-center gap-2 rounded-xl border border-line px-5 py-3.5 text-[14px] font-semibold text-slate transition hover:bg-line2"
+              className={`${ui.btnSecondario} px-5 py-3.5 text-[14px]`}
             >
               <IconClose width={16} height={16} /> Ricomincia
             </button>
             <button
               onClick={confirm}
               disabled={saving}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
+              className={`${ui.btnPrimario} flex-1 py-3.5 text-[15px]`}
             >
               {saving ? <IconSpinner width={18} height={18} /> : <IconCheck width={18} height={18} />}
               {inSospeso.length > 0
@@ -863,7 +898,7 @@ export function ScanClient({
 function MetaField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-semibold tracking-wide text-muted2">{label}</span>
+      <span className={ui.etichetta}>{label}</span>
       {children}
     </label>
   );
@@ -872,7 +907,7 @@ function MetaField({ label, children }: { label: string; children: React.ReactNo
 function LabeledMini({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10.5px] font-medium text-muted2">{label}</span>
+      <span className="truncate text-[10.5px] font-semibold text-muted2" title={label}>{label}</span>
       {children}
     </label>
   );

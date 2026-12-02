@@ -15,7 +15,10 @@ import {
   IconBox,
   IconAlert,
   IconClipboard,
+  IconTrend,
+  IconDashboard,
 } from "@/components/icons";
+import { Card, Kpi as KpiBase, PageHeader, ui } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -81,49 +84,51 @@ export default async function StatistichePage({
   return (
     <div className="flex flex-col gap-6">
       {/* Intestazione + periodo */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-2 text-[12.5px] font-medium text-muted2">
-            <IconChart width={16} height={16} /> Statistiche
-          </p>
-          <h1 className="mt-1 text-[30px] font-semibold tracking-tight text-ink">
-            Come sta andando il locale
-          </h1>
-          <p className="mt-1 text-[12.5px] text-muted2">
+      <PageHeader
+        icona={<IconChart width={20} height={20} />}
+        occhiello="Statistiche"
+        titolo={<span className="whitespace-normal">Come sta andando il locale</span>}
+        sottotitolo={
+          <>
             Valori a costo, IVA esclusa, salvo dove indicato. Periodo: ultimi{" "}
             {s.periodo.giorni} giorni.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-        <a
-          href={`/api/statistiche/export?p=${periodo}`}
-          download
-          className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[12.5px] font-semibold text-ink shadow-sm transition hover:border-ink/30"
-          title="Un file CSV con tutte le statistiche del periodo scelto: articoli, categorie, fornitori, andamento, riordino, bolle, movimenti, bot Telegram…"
-        >
-          <IconClipboard width={15} height={15} /> Scarica CSV completo
-        </a>
-        <nav className="flex gap-1 rounded-xl border border-line bg-line2 p-1" aria-label="Periodo">
-          {PERIODI.map((x) => (
-            <Link
-              key={x.key}
-              href={`/statistiche?p=${x.key}`}
-              className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition ${
-                x.key === periodo ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
-              }`}
+          </>
+        }
+        azioni={
+          <>
+            <a
+              href={`/api/statistiche/export?p=${periodo}`}
+              download
+              className={ui.btnSecondario}
+              title="Un file CSV con tutte le statistiche del periodo scelto: articoli, categorie, fornitori, andamento, riordino, bolle, movimenti, bot Telegram…"
             >
-              {x.label}
-            </Link>
-          ))}
-        </nav>
-        </div>
-      </div>
+              <IconClipboard width={15} height={15} /> Scarica CSV completo
+            </a>
+            <nav
+              className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-white/80 p-1 shadow-sm"
+              aria-label="Periodo"
+            >
+              {PERIODI.map((x) => (
+                <Link
+                  key={x.key}
+                  href={`/statistiche?p=${x.key}`}
+                  className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold transition sm:px-3 ${
+                    x.key === periodo ? "bg-ink text-brand shadow-sm" : "text-slate hover:bg-line2 hover:text-ink"
+                  }`}
+                >
+                  {x.label}
+                </Link>
+              ))}
+            </nav>
+          </>
+        }
+      />
 
       {/* Assistente: report su richiesta */}
       <AssistenteStatistiche />
 
       {/* KPI */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
         <Kpi
           label="VALORE MAGAZZINO"
           value={fmtEur(k.valoreMagazzino)}
@@ -161,11 +166,11 @@ export default async function StatistichePage({
 
       {/* DA FARE: ordini per fornitore */}
       <Section
-        icon={<IconTruck width={17} height={17} className="text-danger" />}
+        icon={<IconTruck width={15} height={15} />}
         title="Da ordinare"
         right={
           nOrdini > 0 ? (
-            <span className="text-[13px] text-muted2">
+            <span className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] text-slate shadow-sm">
               {nOrdini} articoli · stima{" "}
               <span className="font-semibold text-ink">{fmtEur(costoOrdini)}</span> (IVA escl.)
             </span>
@@ -184,10 +189,10 @@ export default async function StatistichePage({
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {s.daOrdinare.slice(0, 8).map((g) => (
-              <div key={g.fornitore} className="rounded-xl border border-line">
-                <div className="flex items-center justify-between gap-2 border-b border-line2 bg-tint px-3.5 py-2.5">
+              <div key={g.fornitore} className="overflow-hidden rounded-xl border border-line">
+                <div className="flex items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-brand/30 via-brand/10 to-white px-3.5 py-2.5">
                   <p className="truncate text-[13.5px] font-semibold">{g.fornitore}</p>
-                  <span className="shrink-0 text-[12px] font-semibold tabular-nums text-muted">
+                  <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold tabular-nums text-ink ring-1 ring-line">
                     {fmtEur(g.costo)}
                   </span>
                 </div>
@@ -206,7 +211,7 @@ export default async function StatistichePage({
           </div>
         )}
         {s.sottoSogliaInattivi > 0 && (
-          <p className="mt-4 rounded-lg bg-tint px-3.5 py-2.5 text-[12px] text-muted">
+          <p className="mt-4 rounded-xl border border-line bg-line2/50 px-3.5 py-2.5 text-[12px] text-slate">
             Altri <b>{s.sottoSogliaInattivi}</b> articoli sono sotto soglia ma non hanno consumi
             recenti: probabilmente la soglia minima è da rivedere (non vengono proposti per
             l&apos;ordine).
@@ -216,7 +221,7 @@ export default async function StatistichePage({
 
       {s.inEsaurimento.length > 0 && (
         <Section
-          icon={<IconAlert width={17} height={17} className="text-warn" />}
+          icon={<IconAlert width={15} height={15} />}
           title="Stanno per finire (meno di 7 giorni)"
           sub="Giorni di scorta rimasti al ritmo di consumo degli ultimi 60 giorni."
         >
@@ -244,7 +249,7 @@ export default async function StatistichePage({
 
       {/* Andamento */}
       <Section
-        icon={<IconChart width={17} height={17} className="text-muted" />}
+        icon={<IconChart width={15} height={15} />}
         title="Andamento: consumo e acquisti"
         sub="Consumo = merce uscita (a costo). Acquisti = bolle registrate."
       >
@@ -252,28 +257,28 @@ export default async function StatistichePage({
           <Empty text="Nessun movimento o bolla nel periodo." />
         ) : (
           <>
-            <div className="mt-5 flex items-end gap-1.5 overflow-x-auto pb-1" style={{ minHeight: 170 }}>
+            <div className="mt-5 flex items-end gap-1.5 overflow-x-auto rounded-xl bg-[repeating-linear-gradient(to_top,transparent_0,transparent_34px,var(--color-line2)_34px,var(--color-line2)_35px)] px-2 pb-1 pt-2" style={{ minHeight: 170 }}>
               {s.serie.map((x) => (
                 <div key={x.label} className="flex min-w-[26px] flex-1 flex-col items-center gap-1.5">
-                  <div className="flex h-[140px] w-full items-end justify-center gap-[3px]">
+                  <div className="flex h-[140px] w-full items-end justify-center gap-[3px] border-b border-line">
                     <div
-                      className="w-full max-w-[14px] rounded-t bg-ink"
+                      className="w-full max-w-[14px] rounded-t-md bg-ink"
                       style={{ height: `${Math.max(x.consumo > 0 ? 3 : 0, (x.consumo / maxSerie) * 100)}%` }}
                       title={`${x.label} · consumo ${fmtEur(x.consumo)}`}
                     />
                     <div
-                      className="w-full max-w-[14px] rounded-t bg-brand-dark"
+                      className="w-full max-w-[14px] rounded-t-md bg-brand ring-1 ring-inset ring-brand-dark"
                       style={{ height: `${Math.max(x.acquisti > 0 ? 3 : 0, (x.acquisti / maxSerie) * 100)}%` }}
                       title={`${x.label} · acquisti ${fmtEur(x.acquisti)}`}
                     />
                   </div>
-                  <span className="whitespace-nowrap text-[10px] text-muted2">{x.label}</span>
+                  <span className="whitespace-nowrap text-[10px] font-medium text-muted2">{x.label}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex gap-4 text-[12px] text-muted2">
-              <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-ink" /> Consumo</span>
-              <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-brand-dark" /> Acquisti</span>
+            <div className="mt-3 flex gap-2 text-[12px] font-medium text-slate">
+              <span className="flex items-center gap-1.5 rounded-full bg-line2/70 px-2.5 py-1"><i className="size-2.5 rounded-sm bg-ink" /> Consumo</span>
+              <span className="flex items-center gap-1.5 rounded-full bg-line2/70 px-2.5 py-1"><i className="size-2.5 rounded-sm bg-brand ring-1 ring-inset ring-brand-dark" /> Acquisti</span>
             </div>
           </>
         )}
@@ -281,7 +286,7 @@ export default async function StatistichePage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Top consumi */}
-        <Section title="Prodotti più consumati" sub="Per pezzi, con variazione rispetto al periodo precedente.">
+        <Section icon={<IconTrend width={15} height={15} />} title="Prodotti più consumati" sub="Per pezzi, con variazione rispetto al periodo precedente.">
           {s.topConsumo.length === 0 ? (
             <Empty text="Nessun consumo registrato nel periodo." />
           ) : (
@@ -290,7 +295,7 @@ export default async function StatistichePage({
                 <li key={r.id}>
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="min-w-0 truncate text-[13px] font-medium">
-                      <span className="mr-2 text-[11.5px] font-bold tabular-nums text-muted2">{i + 1}</span>
+                      <span className="mr-2 inline-grid size-5 place-items-center rounded-md bg-line2 text-[11px] font-bold tabular-nums text-slate">{i + 1}</span>
                       {r.nome}
                     </p>
                     <p className="shrink-0 text-[13px] font-semibold tabular-nums">
@@ -302,8 +307,8 @@ export default async function StatistichePage({
                       )}
                     </p>
                   </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line2">
-                    <div className="h-full rounded-full bg-ink" style={{ width: `${(r.pezzi / maxTop) * 100}%` }} />
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line2">
+                    <div className="h-full rounded-full bg-gradient-to-r from-ink/80 to-ink" style={{ width: `${(r.pezzi / maxTop) * 100}%` }} />
                   </div>
                   <p className="mt-0.5 text-[11px] text-muted2">{r.categoria} · {fmtEur(r.valore)} a costo</p>
                 </li>
@@ -313,7 +318,7 @@ export default async function StatistichePage({
         </Section>
 
         {/* Per categoria */}
-        <Section title="Consumo per categoria" sub="Quota sul valore consumato.">
+        <Section icon={<IconChart width={15} height={15} />} title="Consumo per categoria" sub="Quota sul valore consumato.">
           {s.consumoCategoria.length === 0 ? (
             <Empty text="Nessun consumo registrato nel periodo." />
           ) : (
@@ -326,8 +331,8 @@ export default async function StatistichePage({
                       {fmtEur(c.valore)} <span className="text-[11.5px] font-medium text-muted2">· {Math.round(c.quota)}%</span>
                     </p>
                   </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line2">
-                    <div className="h-full rounded-full bg-brand-dark" style={{ width: `${c.quota}%` }} />
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line2">
+                    <div className="h-full rounded-full bg-gradient-to-r from-brand to-brand-dark" style={{ width: `${c.quota}%` }} />
                   </div>
                   <p className="mt-0.5 text-[11px] text-muted2">{fmtNum(Math.round(c.pezzi))} pezzi</p>
                 </li>
@@ -338,18 +343,19 @@ export default async function StatistichePage({
 
         {/* Giorni della settimana */}
         <Section
+          icon={<IconDashboard width={15} height={15} />}
           title="Quando si consuma di più"
           sub={maxDow > 1 ? `Giorno più forte: ${GIORNI_ABBR[giornoTop]}. Utile per programmare gli ordini e il personale.` : "Pezzi consumati per giorno della settimana."}
         >
           {k.consumoPezzi === 0 ? (
             <Empty text="Nessun consumo registrato nel periodo." />
           ) : (
-            <div className="mt-5 flex h-[150px] items-end gap-2">
+            <div className="mt-5 flex h-[150px] items-end gap-2 border-b border-line">
               {s.giorniSettimana.map((v, i) => (
                 <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
                   <span className="text-[11px] font-semibold tabular-nums text-muted">{v > 0 ? fmtNum(Math.round(v)) : ""}</span>
                   <div
-                    className={`w-full rounded-t ${i === giornoTop ? "bg-brand-dark" : "bg-ink"}`}
+                    className={`w-full rounded-t-md ${i === giornoTop ? "bg-brand ring-1 ring-inset ring-brand-dark" : "bg-ink"}`}
                     style={{ height: `${Math.max(v > 0 ? 4 : 0, (v / maxDow) * 100)}px`, maxHeight: 100 }}
                   />
                   <span className="text-[11px] text-muted2">{GIORNI_ABBR[i]}</span>
@@ -360,7 +366,7 @@ export default async function StatistichePage({
         </Section>
 
         {/* Acquisti per fornitore */}
-        <Section title="Acquisti per fornitore" sub="Spesa IVA inclusa nelle bolle del periodo.">
+        <Section icon={<IconTruck width={15} height={15} />} title="Acquisti per fornitore" sub="Spesa IVA inclusa nelle bolle del periodo.">
           {s.acquistiFornitore.length === 0 ? (
             <Empty text={s.hasBolle ? "Nessuna bolla nel periodo." : "Carica le bolle per vedere la spesa per fornitore."} />
           ) : (
@@ -385,7 +391,7 @@ export default async function StatistichePage({
       {/* Magazzino */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section
-          icon={<IconBox width={17} height={17} className="text-muted" />}
+          icon={<IconBox width={15} height={15} />}
           title="Dove sono i soldi in magazzino"
           sub={`Valore a costo per categoria. I 10 articoli più costosi da soli pesano il ${Math.round(s.concentrazioneTop10)}% del magazzino.`}
         >
@@ -398,8 +404,8 @@ export default async function StatistichePage({
                     {fmtEur(c.valore)} <span className="text-[11.5px] font-medium text-muted2">· {Math.round(c.quota)}%</span>
                   </p>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line2">
-                  <div className="h-full rounded-full bg-ink" style={{ width: `${c.quota}%` }} />
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line2">
+                  <div className="h-full rounded-full bg-gradient-to-r from-ink/80 to-ink" style={{ width: `${c.quota}%` }} />
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted2">{c.count} articoli</p>
               </li>
@@ -408,9 +414,10 @@ export default async function StatistichePage({
         </Section>
 
         <Section
+          icon={<IconBox width={15} height={15} />}
           title="Scorte ferme"
           sub="In giacenza ma senza scarichi da almeno 90 giorni: soldi immobilizzati da smaltire o non riordinare."
-          right={s.scorteFerme.length > 0 ? <span className="text-[13px] font-semibold">{fmtEur(s.scorteFermeTotale)}</span> : undefined}
+          right={s.scorteFerme.length > 0 ? <span className="rounded-full bg-ink px-2.5 py-1 text-[12.5px] font-semibold tabular-nums text-brand">{fmtEur(s.scorteFermeTotale)}</span> : undefined}
         >
           {s.scorteFerme.length === 0 ? (
             <Empty text={s.hasMovimenti ? "Nessuna scorta ferma rilevata." : "Servono alcuni consumi registrati per individuare le scorte ferme."} />
@@ -435,7 +442,7 @@ export default async function StatistichePage({
       {/* Controllo */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section
-          icon={<IconClipboard width={17} height={17} className="text-muted" />}
+          icon={<IconClipboard width={15} height={15} />}
           title="Ammanchi di inventario"
           sub="Differenze trovate quando la giacenza viene corretta in meno: merce sparita, rotta o non registrata."
         >
@@ -456,7 +463,7 @@ export default async function StatistichePage({
           )}
         </Section>
 
-        <Section title="Dati da completare" sub="Statistiche e riordini sono precisi solo se anagrafica e soglie sono a posto.">
+        <Section icon={<IconAlert width={15} height={15} />} title="Dati da completare" sub="Statistiche e riordini sono precisi solo se anagrafica e soglie sono a posto.">
           <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
             <Qualita n={s.qualita.senzaPrezzo} testo="articoli senza prezzo: il valore del magazzino è sottostimato" href="/inventario" />
             <Qualita n={s.qualita.senzaFornitore} testo="articoli senza fornitore: non finiscono negli ordini per fornitore" href="/inventario" />
@@ -464,7 +471,7 @@ export default async function StatistichePage({
           </ul>
           {s.ultimeBolle.length > 0 && (
             <>
-              <p className="mt-5 text-[11px] font-semibold tracking-wide text-muted2">ULTIME BOLLE</p>
+              <p className={`mt-5 ${ui.etichetta}`}>ULTIME BOLLE</p>
               <ul className="mt-1 divide-y divide-line2">
                 {s.ultimeBolle.map((b, i) => (
                   <li key={i} className="flex items-center justify-between gap-3 py-2 text-[12.5px]">
@@ -513,20 +520,22 @@ function Kpi({
   danger?: boolean;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-      <p className="truncate text-[10.5px] font-semibold tracking-wide text-muted2">{label}</p>
-      <p
-        className={`mt-1.5 truncate text-[clamp(17px,4.6vw,23px)] font-semibold leading-tight tracking-tight tabular-nums ${
-          danger ? "text-danger" : "text-ink"
-        }`}
-      >
-        {value}
-      </p>
-      {delta?.testo && (
-        <p className="mt-0.5 text-[11.5px] font-medium text-muted">{delta.pct !== null ? (delta.pct >= 0 ? "▲ " : "▼ ") : ""}{delta.testo}</p>
-      )}
-      <p className="mt-0.5 text-[11.5px] leading-snug text-muted2">{hint}</p>
-    </div>
+    <KpiBase
+      label={label}
+      value={value}
+      danger={danger}
+      extra={
+        <>
+          {delta?.testo && (
+            <p className="mt-1 text-[11.5px] font-semibold leading-snug text-slate">
+              {delta.pct !== null ? (delta.pct >= 0 ? "▲ " : "▼ ") : ""}
+              {delta.testo}
+            </p>
+          )}
+          <p className="mt-1 text-[11.5px] leading-snug text-muted2">{hint}</p>
+        </>
+      }
+    />
   );
 }
 
@@ -544,17 +553,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-          {icon}
-          {title}
-        </h2>
-        {right}
-      </div>
-      {sub && <p className="mt-0.5 text-[12px] leading-snug text-muted2">{sub}</p>}
+    <Card icona={icon} titolo={title} sottotitolo={sub} destra={right} corpo="px-5 pb-5 pt-1">
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -567,7 +568,7 @@ function RigaOrdineItem({ r }: { r: RigaOrdine }) {
           {fmtNum(r.giacenza)} in giacenza · {fmtGiorni(r.giorniCopertura)} di scorta
         </p>
       </div>
-      <span className="shrink-0 rounded-full bg-brand px-2.5 py-1 text-[12px] font-bold tabular-nums text-black">
+      <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-[12px] font-bold tabular-nums text-brand">
         ordina {fmtNum(r.daOrdinare)}
       </span>
     </li>
@@ -593,5 +594,9 @@ function Qualita({ n, testo, href }: { n: number; testo: string; href: string })
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="mt-6 text-center text-[13px] text-muted2">{text}</p>;
+  return (
+    <p className="mt-4 rounded-xl border border-dashed border-line bg-line2/40 px-4 py-6 text-center text-[13px] text-muted2">
+      {text}
+    </p>
+  );
 }

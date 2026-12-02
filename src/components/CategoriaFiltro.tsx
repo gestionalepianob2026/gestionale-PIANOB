@@ -69,7 +69,7 @@ export function CategoriaFiltro({
             onClick={() => onChange(cat === c.name ? null : c.name, null)}
           >
             {c.name}
-            <span className={cat === c.name ? "text-white/70" : "text-muted2"}>{c.count}</span>
+            <span className={`tabular-nums ${cat === c.name ? "text-brand/70" : "text-muted2"}`}>{c.count}</span>
           </Pill>
         ))}
       </div>
@@ -87,7 +87,7 @@ export function CategoriaFiltro({
               onClick={() => onChange(cat, sub === s.name ? null : s.name)}
             >
               {s.name === SENZA_SOTTO ? "Altro" : s.name}
-              <span className={sub === s.name ? "text-white/70" : "text-muted2"}>{s.count}</span>
+              <span className={`tabular-nums ${sub === s.name ? "text-ink/60" : "text-muted2"}`}>{s.count}</span>
             </Pill>
           ))}
         </div>
@@ -110,14 +110,14 @@ function Pill({
   return (
     <button
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-medium transition ${
-        small ? "px-3 py-1.5 text-[12px]" : "px-3.5 py-2 text-[12.5px]"
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border transition ${
+        small ? "px-2.5 py-1 text-[12px]" : "px-3 py-1.5 text-[12.5px]"
       } ${
         active
           ? small
-            ? "border-brand-dark bg-brand text-black"
-            : "border-ink bg-ink text-white"
-          : "border-line bg-white text-slate hover:border-ink/20"
+            ? "border-brand-dark bg-brand font-semibold text-ink"
+            : "border-ink bg-ink font-semibold text-brand"
+          : "border-line bg-line2/60 font-medium text-slate hover:border-ink/30 hover:bg-white hover:text-ink"
       }`}
     >
       {children}

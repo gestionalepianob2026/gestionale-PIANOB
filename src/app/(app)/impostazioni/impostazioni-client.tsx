@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { IconCheck, IconSpinner, IconTrash } from "@/components/icons";
+import { IconCheck, IconClipboard, IconPlus, IconSettings, IconSpinner, IconTrash, IconUser } from "@/components/icons";
+import { Card, PageHeader, ui } from "@/components/ui";
 
 type Gruppo = {
   id: string;
@@ -49,18 +50,15 @@ const fmtDataOra = (iso: string) =>
     minute: "2-digit",
   });
 
-const card = "rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.04)]";
-const btn =
-  "flex items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-slate transition hover:border-ink/30 hover:text-ink disabled:opacity-50";
-const btnScuro =
-  "flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-ink/90 disabled:opacity-50";
+const btn = `${ui.btnSecondario} gap-1.5`;
+const btnScuro = `${ui.btnPrimario} gap-1.5 px-3.5 py-2 text-[13px]`;
 
 function Avviso({ msg }: { msg: Msg }) {
   if (!msg) return null;
   return (
     <p
-      className={`mt-3 rounded-lg px-3 py-2 text-[13px] font-medium ${
-        msg.ok ? "bg-ok/10 text-ok" : "bg-danger/10 text-danger"
+      className={`mt-3 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium ${
+        msg.ok ? "border-ok/20 bg-ok/10 text-ok" : "border-danger/20 bg-danger/10 text-danger"
       }`}
     >
       {msg.testo}
@@ -253,27 +251,27 @@ export function ImpostazioniClient({
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
-      <div>
-        <h1 className="text-[30px] font-semibold tracking-tight">Impostazioni</h1>
-        <p className="mt-1 text-[13px] text-muted2">Riservate all&apos;amministratore.</p>
-      </div>
+      <PageHeader
+        icona={<IconSettings width={20} height={20} />}
+        titolo="Impostazioni"
+        sottotitolo={<>Riservate all&apos;amministratore.</>}
+      />
 
       {/* --- STATO DEL BOT ------------------------------------------------ */}
-      <section className={card}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-[16px] font-semibold tracking-tight">Bot Telegram</h2>
-            <p className="mt-1 text-[13px] text-muted2">
-              I ragazzi scrivono i consumi nel gruppo e il magazzino si scarica da solo.
-            </p>
-          </div>
+      <Card
+        icona={<IconSettings width={15} height={15} />}
+        titolo="Bot Telegram"
+        sottotitolo="I ragazzi scrivono i consumi nel gruppo e il magazzino si scarica da solo."
+        destra={
           <button onClick={() => void aggiornaStato()} disabled={caricoStato} className={btn}>
             {caricoStato ? <IconSpinner width={14} height={14} /> : null} Ricontrolla
           </button>
-        </div>
+        }
+        corpo="px-5 pb-5 pt-1"
+      >
 
         {!botConfigurato && (
-          <p className="mt-3 rounded-lg bg-warnbg px-3 py-2 text-[13px] font-medium text-[#92400e]">
+          <p className="mt-3 rounded-xl border border-warn/25 bg-warnbg px-3.5 py-2.5 text-[13px] font-medium text-[#92400e]">
             Sul server mancano le variabili TELEGRAM_BOT_TOKEN e/o TELEGRAM_WEBHOOK_SECRET (almeno 16
             caratteri): impostale su Render (Environment) e rifai il deploy.
           </p>
@@ -288,14 +286,14 @@ export function ImpostazioniClient({
             <Pallino stato="ko" /> {stato.errore}
           </p>
         ) : stato?.bot ? (
-          <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
-            <li className="flex items-start gap-2.5">
+          <ul className="mt-4 flex flex-col divide-y divide-line2 rounded-xl border border-line text-[13px]">
+            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
               <Pallino stato="ok" />
               <span>
                 Bot <b>@{stato.bot.username}</b> ({stato.bot.nome}) raggiungibile.
               </span>
             </li>
-            <li className="flex items-start gap-2.5">
+            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
               <Pallino stato={webhookGiusto ? (erroreRecente ? "warn" : "ok") : "ko"} />
               <span className="min-w-0">
                 {webhookGiusto ? (
@@ -323,7 +321,7 @@ export function ImpostazioniClient({
                 )}
               </span>
             </li>
-            <li className="flex items-start gap-2.5">
+            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
               <Pallino stato={stato.bot.leggeTutto ? "ok" : "warn"} />
               <span>
                 {stato.bot.leggeTutto ? (
@@ -338,7 +336,7 @@ export function ImpostazioniClient({
               </span>
             </li>
             {!stato.bot.puoEntrareNeiGruppi && (
-              <li className="flex items-start gap-2.5">
+              <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
                 <Pallino stato="ko" />
                 <span>
                   Il bot non può essere aggiunto ai gruppi: @BotFather → <code>/setjoingroups</code> → Enable.
@@ -380,19 +378,24 @@ export function ImpostazioniClient({
           </p>
         )}
         <Avviso msg={msgBot} />
-      </section>
+      </Card>
 
       {/* --- COLLEGA UN GRUPPO -------------------------------------------- */}
-      <section className={card}>
-        <h2 className="text-[16px] font-semibold tracking-tight">Collega un gruppo</h2>
-        <p className="mt-1 text-[13px] text-muted2">
-          Il modo più semplice: genera un link, aprilo dal telefono, scegli il gruppo. Il bot entra e si
-          attiva da solo. Il link vale una sola volta e scade dopo 30 minuti.
-        </p>
+      <Card
+        icona={<IconPlus width={15} height={15} />}
+        titolo="Collega un gruppo"
+        sottotitolo={
+          <>
+            Il modo più semplice: genera un link, aprilo dal telefono, scegli il gruppo. Il bot entra e si
+            attiva da solo. Il link vale una sola volta e scade dopo 30 minuti.
+          </>
+        }
+        corpo="px-5 pb-5 pt-1"
+      >
 
         {stato?.invito ? (
-          <div className="mt-4 rounded-xl border border-ink/15 bg-tint p-3.5">
-            <p className="text-[12px] font-semibold text-muted">
+          <div className="mt-4 rounded-xl border border-brand-dark/50 bg-brand/15 p-3.5">
+            <p className="text-[11.5px] font-semibold tracking-wide text-slate">
               LINK ATTIVO · scade alle{" "}
               {new Date(stato.invito.scade).toLocaleTimeString("it-IT", {
                 timeZone: "Europe/Rome",
@@ -401,7 +404,7 @@ export function ImpostazioniClient({
               })}
               {stato.invito.sostituisci ? " · sposta il bot (gli altri gruppi verranno disattivati)" : ""}
             </p>
-            <p className="mt-1.5 break-all font-mono text-[12.5px]">{stato.invito.link}</p>
+            <p className="mt-1.5 break-all rounded-lg border border-line bg-white px-3 py-2 font-mono text-[12.5px]">{stato.invito.link}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <a href={stato.invito.link} target="_blank" rel="noopener noreferrer" className={btnScuro}>
                 Apri in Telegram
@@ -452,8 +455,8 @@ export function ImpostazioniClient({
           </div>
         )}
 
-        <details className="mt-5 rounded-xl border border-line2 px-3.5 py-2.5">
-          <summary className="cursor-pointer text-[13px] font-semibold text-muted">
+        <details className="mt-5 rounded-xl border border-line bg-line2/40 px-3.5 py-2.5 open:bg-white">
+          <summary className="cursor-pointer text-[13px] font-semibold text-slate hover:text-ink">
             In alternativa: parola d&apos;ordine (/attiva)
           </summary>
           <p className="mt-2 text-[12.5px] text-muted2">
@@ -468,7 +471,7 @@ export function ImpostazioniClient({
               maxLength={40}
               autoComplete="off"
               placeholder="es. bancone2026"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14px] outline-none transition focus:border-ink/30 focus:bg-white"
+              className={`${ui.input} min-w-0 w-auto flex-1`}
             />
             <button type="button" onClick={() => setMostra((m) => !m)} className={btn}>
               {mostra ? "Nascondi" : "Mostra"}
@@ -483,24 +486,26 @@ export function ImpostazioniClient({
           </p>
           <Avviso msg={msgCodice} />
         </details>
-      </section>
+      </Card>
 
       {/* --- GRUPPI COLLEGATI --------------------------------------------- */}
-      <section className={card}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold tracking-tight">Gruppi collegati</h2>
-          <span className="text-[12px] text-muted2">
+      <Card
+        icona={<IconUser width={15} height={15} />}
+        titolo="Gruppi collegati"
+        destra={
+          <span className="rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-brand">
             {gruppi.length} {gruppi.length === 1 ? "gruppo attivo" : "gruppi attivi"}
           </span>
-        </div>
+        }
+      >
         {gruppi.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted2">
+          <p className="rounded-xl border border-dashed border-line bg-line2/40 px-4 py-5 text-center text-[13px] text-muted2">
             Nessun gruppo collegato: il bot non scarica nulla. Usa «Genera link di collegamento» qui sopra.
           </p>
         ) : (
-          <ul className="mt-3 flex flex-col gap-3">
+          <ul className="flex flex-col gap-3">
             {gruppi.map((g) => (
-              <li key={g.id} className="rounded-xl border border-line p-3.5">
+              <li key={g.id} className="rounded-xl border border-line bg-line2/30 p-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-semibold">{g.titolo ?? "Chat senza nome"}</p>
@@ -537,7 +542,7 @@ export function ImpostazioniClient({
                   </button>
                 </div>
                 {conferma?.g.id === g.id && (
-                  <div className="mt-3 rounded-lg bg-danger/5 p-3 text-[13px]">
+                  <div className="mt-3 rounded-xl border border-danger/20 bg-danger/5 p-3 text-[13px]">
                     <p>
                       {conferma.esci
                         ? "Il gruppo viene scollegato e il bot esce dal gruppo Telegram. Lo storico degli scarichi resta nel gestionale."
@@ -546,11 +551,11 @@ export function ImpostazioniClient({
                     <div className="mt-2 flex gap-2">
                       <button
                         onClick={() => void disattiva(g, conferma.esci)}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                        className="rounded-lg bg-danger px-3 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-danger/90"
                       >
                         Conferma
                       </button>
-                      <button onClick={() => setConferma(null)} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted">
+                      <button onClick={() => setConferma(null)} className="rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] font-semibold text-slate transition hover:text-ink">
                         Annulla
                       </button>
                     </div>
@@ -565,17 +570,22 @@ export function ImpostazioniClient({
           Se qualcuno toglie il bot da un gruppo, il gruppo si disattiva da solo. Anche nel gruppo si può scrivere{" "}
           <code>/disattiva</code>.
         </p>
-      </section>
+      </Card>
 
       {/* --- ATTIVITÀ ----------------------------------------------------- */}
-      <section className={card}>
-        <h2 className="text-[16px] font-semibold tracking-tight">Ultima attività del bot</h2>
-        <p className="mt-1 text-[12.5px] text-muted2">
-          Totale righe: {totaliRighe.APPLICATA ?? 0} scaricate · {totaliRighe.IN_ATTESA ?? 0} in attesa di scelta ·{" "}
-          {totaliRighe.SALTATA ?? 0} saltate · {totaliRighe.ANNULLATA ?? 0} annullate
-        </p>
+      <Card
+        icona={<IconClipboard width={15} height={15} />}
+        titolo="Ultima attività del bot"
+        sottotitolo={
+          <>
+            Totale righe: {totaliRighe.APPLICATA ?? 0} scaricate · {totaliRighe.IN_ATTESA ?? 0} in attesa di scelta ·{" "}
+            {totaliRighe.SALTATA ?? 0} saltate · {totaliRighe.ANNULLATA ?? 0} annullate
+          </>
+        }
+        corpo="px-5 pb-4 pt-1"
+      >
         {attivita.length === 0 ? (
-          <p className="mt-3 text-[13px] text-muted2">Nessun messaggio di consumi ricevuto finora.</p>
+          <p className="mt-3 rounded-xl border border-dashed border-line bg-line2/40 px-4 py-5 text-center text-[13px] text-muted2">Nessun messaggio di consumi ricevuto finora.</p>
         ) : (
           <ul className="mt-3 flex flex-col divide-y divide-line2">
             {attivita.map((a) => (
@@ -595,7 +605,7 @@ export function ImpostazioniClient({
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

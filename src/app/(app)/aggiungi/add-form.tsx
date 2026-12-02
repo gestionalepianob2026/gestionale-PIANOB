@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { fmtEur, prezzoLordo } from "@/lib/format";
-import { IconSpinner, IconCheck, IconScan } from "@/components/icons";
+import { IconSpinner, IconCheck, IconScan, IconPlus } from "@/components/icons";
+import { PageHeader, ui } from "@/components/ui";
 
-const inputCls =
-  "w-full rounded-[10px] border border-line bg-tint px-3.5 py-3 text-sm text-ink outline-none transition focus:border-ink/30 focus:bg-white";
-const labelCls = "text-[12.5px] font-medium text-slate";
+const inputCls = `${ui.input} py-3`;
+const labelCls = ui.etichetta;
 
 export function AddForm({
   categorie,
@@ -67,28 +67,23 @@ export function AddForm({
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[30px] font-semibold tracking-tight">
-            Aggiungi articolo
-          </h1>
-          <p className="mt-1 text-[13px] text-muted2">
-            Inserimento manuale di un nuovo prodotto in magazzino.
-          </p>
-        </div>
-        <Link
-          href="/scansiona"
-          className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
-        >
-          <IconScan width={17} height={17} /> Usa la scansione bolla
-        </Link>
-      </div>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <PageHeader
+        icona={<IconPlus width={20} height={20} />}
+        titolo="Aggiungi articolo"
+        sottotitolo="Inserimento manuale di un nuovo prodotto in magazzino."
+        azioni={
+          <Link href="/scansiona" className={ui.btnSecondario}>
+            <IconScan width={16} height={16} /> Usa la scansione bolla
+          </Link>
+        }
+      />
 
       <form
         onSubmit={submit}
-        className="mt-6 flex flex-col gap-5 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.04)] sm:p-6"
+        className={`${ui.card} flex flex-col gap-5 p-5 sm:p-6`}
       >
+        <span aria-hidden className="-mx-5 -mt-5 mb-0 block h-1 bg-gradient-to-r from-brand via-brand/50 to-transparent sm:-mx-6 sm:-mt-6" />
         <label className="flex flex-col gap-1.5">
           <span className={labelCls}>Prodotto *</span>
           <input
@@ -195,31 +190,31 @@ export function AddForm({
         </div>
 
         {prezzoNet > 0 && (
-          <p className="text-[13px] text-muted">
+          <p className="rounded-xl bg-brand/20 px-3.5 py-2.5 text-[13px] text-slate">
             Prezzo IVA inclusa:{" "}
-            <span className="font-semibold text-ink">
+            <span className="font-semibold tabular-nums text-ink">
               {fmtEur(prezzoLordo(prezzoNet, iva))}
             </span>
           </p>
         )}
 
         {error && (
-          <p className="rounded-lg bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
+          <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
             {error}
           </p>
         )}
 
-        <div className="flex gap-3">
+        <div className="flex gap-3 border-t border-line2 pt-5">
           <Link
             href="/inventario"
-            className="rounded-xl border border-line px-5 py-3.5 text-center text-[14px] font-semibold text-slate transition hover:bg-line2"
+            className={`${ui.btnSecondario} px-5 py-3.5 text-[14px]`}
           >
             Annulla
           </Link>
           <button
             type="submit"
             disabled={loading || done}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
+            className={`${ui.btnPrimario} flex-1 py-3.5 text-[15px]`}
           >
             {loading && <IconSpinner width={18} height={18} />}
             {done && <IconCheck width={18} height={18} />}

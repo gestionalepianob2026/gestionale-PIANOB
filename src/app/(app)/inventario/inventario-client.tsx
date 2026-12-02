@@ -20,7 +20,9 @@ import {
   IconAlert,
   IconDownload,
   IconExpand,
+  IconBox,
 } from "@/components/icons";
+import { PageHeader, ui } from "@/components/ui";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
 import { ProductDrawer } from "./product-drawer";
 import { TabellaSchermoIntero } from "./tabella-schermo-intero";
@@ -106,77 +108,70 @@ export function InventarioClient({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-[30px] font-semibold tracking-tight">Inventario</h1>
+      {/* Header + ricerca + filtri */}
+      <PageHeader
+        icona={<IconBox width={20} height={20} />}
+        titolo="Inventario"
+        sottotitolo={
+          <span className="tabular-nums">
+            {filtered.length} articoli · {fmtEur(totValue)} valore
+          </span>
+        }
+        azioni={
+          <>
             <button
               onClick={() => setFullscreen(true)}
               title="Apri la tabella a schermo intero"
-              className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
+              className={ui.btnSecondario}
             >
               <IconExpand width={16} height={16} /> Schermo intero
             </button>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
+            <a href="/api/products/export" className={ui.btnSecondario}>
+              <IconDownload width={16} height={16} /> Esporta CSV
+            </a>
+            <Link href="/aggiungi" className={ui.btnSecondario}>
+              <IconPlus width={16} height={16} /> Manuale
+            </Link>
+            <Link href="/scansiona" className={`${ui.btnPrimario} py-2`}>
+              <IconScan width={16} height={16} /> Scansiona
+            </Link>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3.5">
+          <div className="relative">
+            <IconSearch
+              width={18}
+              height={18}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted2"
+            />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cerca prodotto, fornitore, zona…"
+              className={`${ui.input} py-3 pl-11 pr-10`}
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted2 hover:text-ink"
+              >
+                <IconClose width={16} height={16} />
+              </button>
+            )}
           </div>
-          <p className="mt-1 text-[13px] text-muted2">
-            {filtered.length} articoli · {fmtEur(totValue)} valore
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
-          <a
-            href="/api/products/export"
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
-          >
-            <IconDownload width={17} height={17} /> Esporta CSV
-          </a>
-          <Link
-            href="/aggiungi"
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
-          >
-            <IconPlus width={17} height={17} /> Manuale
-          </Link>
-          <Link
-            href="/scansiona"
-            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-[13px] font-semibold text-black transition hover:bg-brand-dark"
-          >
-            <IconScan width={17} height={17} /> Scansiona
-          </Link>
-        </div>
-      </div>
 
-      {/* Search */}
-      <div className="relative">
-        <IconSearch
-          width={18}
-          height={18}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted2"
-        />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cerca prodotto, fornitore, zona…"
-          className="w-full rounded-xl border border-line bg-tint py-3 pl-11 pr-10 text-sm outline-none transition focus:border-ink/30 focus:bg-white"
-        />
-        {search && (
-          <button
-            onClick={() => setSearch("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted2 hover:text-ink"
-          >
-            <IconClose width={16} height={16} />
-          </button>
-        )}
-      </div>
-
-      {/* Filtri: macro-categorie e sottocategorie */}
-      {filtro}
+          {/* Filtri: macro-categorie e sottocategorie */}
+          {filtro}
+        </div>
+      </PageHeader>
 
       {/* Tabella desktop */}
-      <div className="hidden overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] md:block">
+      <div className={`${ui.card} hidden md:block`}>
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="border-b border-line text-[10.5px] font-semibold tracking-wide text-muted2">
+            <tr className={`${ui.thead} text-[10.5px] font-semibold tracking-wide`}>
               <th className="px-4 py-3">PRODOTTO</th>
               <th className="px-3 py-3">CATEGORIA</th>
               <th className="px-3 py-3">TIPO · ZONA</th>
@@ -187,20 +182,20 @@ export function InventarioClient({
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, visible).map((p) => {
+            {filtered.slice(0, visible).map((p, i) => {
               const low = isLow(p);
               return (
                 <tr
                   key={p.id}
                   onClick={() => setSelectedId(p.id)}
-                  className="cursor-pointer border-b border-line2 last:border-0 hover:bg-tint"
+                  className={`cursor-pointer border-b border-line2 transition last:border-0 hover:bg-brand/15 ${i % 2 ? ui.zebra : ""}`}
                 >
                   <td className="min-w-[320px] px-4 py-2.5 font-medium">{p.prodotto}</td>
-                  <td className="px-3 py-2.5 text-muted">{p.categoria}</td>
+                  <td className="px-3 py-2.5 text-slate">{p.categoria}</td>
                   <td className="px-3 py-2.5 text-muted2">
                     {[p.tipologia, p.zona].filter(Boolean).join(" · ") || "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-muted">{p.fornitore ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-slate">{p.fornitore ?? "—"}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {fmtEur(prezzoLordo(p.prezzoUnit, p.ivaRate))}
                   </td>
@@ -233,7 +228,7 @@ export function InventarioClient({
             <button
               key={p.id}
               onClick={() => setSelectedId(p.id)}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+              className={`${ui.card} flex items-center justify-between gap-3 p-3.5 text-left transition active:bg-brand/10`}
             >
               <div className="min-w-0">
                 <p className="line-clamp-1 text-[14px] font-medium">{p.prodotto}</p>
@@ -241,14 +236,14 @@ export function InventarioClient({
                   {p.categoria}
                   {p.fornitore ? ` · ${p.fornitore}` : ""}
                 </p>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[12px] tabular-nums text-slate">
                   {fmtEur(prezzoLordo(p.prezzoUnit, p.ivaRate))} / pz
                 </p>
               </div>
               <div className="shrink-0 text-right">
                 <span
-                  className={`inline-block rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                    low ? "bg-danger/10 text-danger" : "bg-line2 text-ink"
+                  className={`inline-block rounded-full px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
+                    low ? "bg-danger/10 text-danger" : "bg-brand/40 text-ink"
                   }`}
                 >
                   {fmtQta(p.quantita, p.unita)}
@@ -261,7 +256,7 @@ export function InventarioClient({
           );
         })}
         {filtered.length === 0 && (
-          <div className="rounded-2xl border border-line bg-white p-8 text-center text-[13px] text-muted2">
+          <div className={`${ui.card} p-8 text-center text-[13px] text-muted2`}>
             Nessun articolo trovato.
           </div>
         )}
@@ -272,11 +267,11 @@ export function InventarioClient({
         <div className="flex flex-col items-center gap-2 pt-1">
           <button
             onClick={() => setVisible((v) => v + PAGE)}
-            className="rounded-xl border border-line bg-white px-5 py-2.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
+            className={`${ui.btnPrimario} px-5`}
           >
             Mostra altri {Math.min(PAGE, filtered.length - visible)}
           </button>
-          <p className="text-[12px] text-muted2">
+          <p className="text-[12px] tabular-nums text-muted2">
             Visualizzati {visible} di {filtered.length}
           </p>
         </div>
@@ -321,12 +316,14 @@ function Chip({
   return (
     <button
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition ${
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
         active
           ? danger
             ? "border-danger bg-danger text-white"
-            : "border-ink bg-ink text-white"
-          : "border-line bg-white text-slate hover:border-ink/20"
+            : "border-ink bg-ink text-brand"
+          : danger
+            ? "border-danger/25 bg-danger/5 text-danger hover:border-danger/50"
+            : "border-line bg-line2/60 text-slate hover:border-ink/30 hover:bg-white hover:text-ink"
       }`}
     >
       {children}

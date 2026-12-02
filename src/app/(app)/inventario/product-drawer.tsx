@@ -16,6 +16,7 @@ import {
   IconArrowUp,
   IconArrowDown,
 } from "@/components/icons";
+import { ui } from "@/components/ui";
 
 export function ProductDrawer({
   product,
@@ -94,11 +95,12 @@ export function ProductDrawer({
         className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative flex h-full w-full max-w-[440px] flex-col overflow-y-auto bg-white shadow-2xl">
+      <div className="relative flex h-full w-full max-w-[440px] flex-col overflow-y-auto bg-white shadow-2xl sm:border-l sm:border-line">
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4">
+        <div className="sticky top-0 z-10 bg-white">
+        <div className={`flex items-start justify-between gap-3 px-5 py-4 ${ui.testata}`}>
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold tracking-wide text-muted2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate/80">
               {form.categoria}
             </span>
             <h2 className="mt-0.5 text-[18px] font-semibold leading-tight tracking-tight">
@@ -112,15 +114,17 @@ export function ProductDrawer({
           </div>
           <button
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-line2"
+            className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-brand transition hover:bg-ink/90"
           >
             <IconClose width={18} height={18} />
           </button>
         </div>
+        </div>
 
         <div className="flex flex-col gap-5 px-5 py-5">
           {/* Giacenza */}
-          <div className="rounded-2xl border border-line bg-tint p-4">
+          <div className={`${ui.card} relative p-4`}>
+            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand via-brand/50 to-transparent" />
             <p className="text-[14px] font-semibold">Giacenza</p>
             <p className="text-[12px] text-muted2">
               Aggiorna le unità in magazzino
@@ -128,7 +132,7 @@ export function ProductDrawer({
             <div className="mt-3 flex items-center gap-3">
               <button
                 onClick={() => bumpQty(-1)}
-                className="grid size-11 place-items-center rounded-xl border border-line bg-white text-ink transition hover:border-ink/30"
+                className="grid size-11 place-items-center rounded-xl bg-ink text-brand transition hover:bg-ink/90"
               >
                 <IconArrowDown width={18} height={18} />
               </button>
@@ -136,11 +140,11 @@ export function ProductDrawer({
                 type="number"
                 value={form.quantita}
                 onChange={(e) => set("quantita", Math.max(0, Number(e.target.value)))}
-                className="w-24 rounded-xl border border-line bg-white py-2.5 text-center text-[22px] font-semibold tabular-nums outline-none focus:border-ink/30"
+                className="w-24 rounded-xl border border-line bg-white py-2 text-center text-[22px] font-semibold tabular-nums outline-none transition focus:border-ink/40"
               />
               <button
                 onClick={() => bumpQty(1)}
-                className="grid size-11 place-items-center rounded-xl border border-line bg-white text-ink transition hover:border-ink/30"
+                className="grid size-11 place-items-center rounded-xl bg-ink text-brand transition hover:bg-ink/90"
               >
                 <IconArrowUp width={18} height={18} />
               </button>
@@ -238,7 +242,7 @@ export function ProductDrawer({
           </div>
 
           {error && (
-            <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
+            <p className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
               {error}
             </p>
           )}
@@ -247,7 +251,7 @@ export function ProductDrawer({
             <button
               onClick={remove}
               disabled={deleting}
-              className="flex items-center justify-center gap-2 rounded-xl border border-line py-2.5 text-[13px] font-semibold text-danger transition hover:bg-danger/5 disabled:opacity-60"
+              className="flex items-center justify-center gap-2 rounded-xl border border-danger/25 bg-white py-2.5 text-[13px] font-semibold text-danger transition hover:bg-danger/5 disabled:opacity-60"
             >
               <IconTrash width={16} height={16} /> Elimina articolo
             </button>
@@ -259,7 +263,7 @@ export function ProductDrawer({
           <button
             onClick={save}
             disabled={!dirty || saving}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${ui.btnPrimario} w-full py-3.5 text-[15px] disabled:cursor-not-allowed`}
           >
             {saving && <IconSpinner width={18} height={18} />}
             {dirty ? "Salva modifiche" : "Nessuna modifica"}
@@ -270,8 +274,7 @@ export function ProductDrawer({
   );
 }
 
-const inputCls =
-  "w-full rounded-[9px] border border-line bg-tint px-3 py-2.5 text-[13.5px] text-ink outline-none transition focus:border-ink/30 focus:bg-white";
+const inputCls = `${ui.input} px-3 text-[13.5px]`;
 
 function Field({
   label,
@@ -282,9 +285,7 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-semibold tracking-wide text-muted2">
-        {label}
-      </span>
+      <span className={ui.etichetta}>{label}</span>
       {children}
     </label>
   );
@@ -292,7 +293,7 @@ function Field({
 
 function Box({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-line bg-white p-3">
+    <div className="rounded-xl border border-line bg-line2/50 p-3">
       <p className="text-[11px] font-medium text-muted2">{label}</p>
       <p className="mt-0.5 text-[16px] font-semibold tabular-nums">{value}</p>
     </div>

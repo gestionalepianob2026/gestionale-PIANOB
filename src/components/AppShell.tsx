@@ -68,10 +68,10 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="min-h-screen bg-[#f5f6f8] text-ink">
       {/* Sidebar desktop */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white px-4 py-5 lg:flex">
-        <div className="px-2">
+        <div className="-mx-4 -mt-5 border-b border-line bg-gradient-to-r from-brand/40 via-brand/10 to-white px-6 pb-4 pt-5">
           <Logo size={46} />
         </div>
 
@@ -88,8 +88,8 @@ export function AppShell({
                 href={item.href}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   active
-                    ? "bg-ink text-white"
-                    : "text-slate hover:bg-line2"
+                    ? "bg-ink text-brand shadow-sm"
+                    : "text-slate hover:bg-brand/20 hover:text-ink"
                 }`}
               >
                 <Icon width={19} height={19} />
@@ -108,7 +108,7 @@ export function AppShell({
               <Link
                 href="/impostazioni"
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                  isActive("/impostazioni") ? "bg-ink text-white" : "text-slate hover:bg-line2"
+                  isActive("/impostazioni") ? "bg-ink text-brand shadow-sm" : "text-slate hover:bg-brand/20 hover:text-ink"
                 }`}
               >
                 <IconSettings width={19} height={19} />
@@ -118,13 +118,13 @@ export function AppShell({
           </>
         )}
 
-        <div className="mt-auto flex items-center gap-3 rounded-xl border border-line p-3">
+        <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-gradient-to-r from-brand/25 to-white p-3">
           <button
             onClick={() => setProfileOpen(true)}
             title="Modifica profilo"
             className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition hover:opacity-80"
           >
-            <div className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-[13px] font-bold text-black">
+            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-[13px] font-bold text-brand">
               {initials(me.name)}
             </div>
             <div className="min-w-0 flex-1">
@@ -144,7 +144,7 @@ export function AppShell({
       </aside>
 
       {/* Header mobile */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-gradient-to-r from-brand/30 via-white/95 to-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <Logo size={36} />
         <div className="flex items-center gap-2">
           {me.role === "ADMIN" && (
@@ -159,7 +159,7 @@ export function AppShell({
           <button
             onClick={() => setProfileOpen(true)}
             title="Modifica profilo"
-            className="grid size-8 place-items-center rounded-full bg-brand text-[12px] font-bold text-black"
+            className="grid size-8 place-items-center rounded-lg bg-ink text-[12px] font-bold text-brand"
           >
             {initials(me.name)}
           </button>
@@ -188,11 +188,13 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${
+              className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium ${
                 active ? "text-ink" : "text-muted2"
               }`}
             >
-              <Icon width={21} height={21} />
+              <span className={`grid h-7 w-10 place-items-center rounded-lg transition ${active ? "bg-ink text-brand" : ""}`}>
+                <Icon width={19} height={19} />
+              </span>
               {item.label}
             </Link>
           );
@@ -200,9 +202,11 @@ export function AppShell({
         <button
           onClick={logout}
           disabled={loggingOut}
-          className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-muted2"
+          className="flex flex-col items-center gap-1 py-2 text-[10px] font-medium text-muted2"
         >
-          <IconLogout width={21} height={21} />
+          <span className="grid h-7 w-10 place-items-center">
+            <IconLogout width={19} height={19} />
+          </span>
           Esci
         </button>
       </nav>

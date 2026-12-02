@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { IconClose, IconSpinner, IconCheck } from "@/components/icons";
+import { IconClose, IconSpinner, IconCheck, IconUser } from "@/components/icons";
 import type { SessionUser } from "@/lib/auth";
+import { Tessera, ui } from "@/components/ui";
 
 export function ProfileModal({
   user,
@@ -82,19 +83,24 @@ export function ProfileModal({
         className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-          <div>
-            <h2 className="text-[18px] font-semibold tracking-tight">
-              Il mio profilo
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-muted2">
-              {user.email} · {user.role}
-            </p>
+      <div className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-t-2xl border border-line bg-white shadow-2xl sm:rounded-2xl">
+        <div className={`flex items-center justify-between gap-3 px-5 py-4 ${ui.testata}`}>
+          <div className="flex min-w-0 items-center gap-3">
+            <Tessera grande>
+              <IconUser width={19} height={19} />
+            </Tessera>
+            <div className="min-w-0">
+              <h2 className="text-[18px] font-semibold tracking-tight">
+                Il mio profilo
+              </h2>
+              <p className="mt-0.5 truncate text-[12.5px] text-slate">
+                {user.email} · {user.role}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-line2"
+            className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-white text-slate shadow-sm transition hover:border-ink/30 hover:text-ink"
           >
             <IconClose width={18} height={18} />
           </button>
@@ -102,7 +108,7 @@ export function ProfileModal({
 
         <div className="flex flex-col gap-4 px-5 py-5">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold tracking-wide text-muted2">
+            <span className={ui.etichetta}>
               NOME
             </span>
             <input
@@ -112,7 +118,7 @@ export function ProfileModal({
             />
           </label>
 
-          <div className="rounded-xl border border-line bg-tint p-4">
+          <div className="rounded-xl border border-line bg-line2/40 p-4">
             <p className="text-[13px] font-semibold">Cambia password</p>
             <p className="text-[12px] text-muted2">
               Lascia vuoto se non vuoi cambiarla.
@@ -146,12 +152,12 @@ export function ProfileModal({
           </div>
 
           {error && (
-            <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
+            <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
               {error}
             </p>
           )}
           {ok && (
-            <p className="flex items-center gap-2 rounded-lg bg-ok/10 px-3 py-2 text-[13px] font-medium text-ok">
+            <p className="flex items-center gap-2 rounded-xl border border-ok/20 bg-ok/10 px-3.5 py-2.5 text-[13px] font-medium text-ok">
               <IconCheck width={15} height={15} /> Profilo aggiornato
             </p>
           )}
@@ -159,7 +165,7 @@ export function ProfileModal({
           <button
             onClick={save}
             disabled={saving}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${ui.btnPrimario} py-3.5 text-[15px] disabled:cursor-not-allowed`}
           >
             {saving && <IconSpinner width={18} height={18} />}
             Salva modifiche
@@ -170,5 +176,4 @@ export function ProfileModal({
   );
 }
 
-const inputCls =
-  "w-full rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-[14px] text-ink outline-none transition focus:border-ink/30";
+const inputCls = ui.input;

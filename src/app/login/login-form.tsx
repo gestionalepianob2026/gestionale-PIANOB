@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { IconSpinner } from "@/components/icons";
+import { ui } from "@/components/ui";
 
 export function LoginForm() {
   const router = useRouter();
@@ -50,18 +51,19 @@ export function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white px-5 py-10">
-      <div className="w-full max-w-[380px]">
-        <div className="flex flex-col items-center text-center">
-          <Logo variant="full" size={150} />
-          <h1 className="mt-7 text-[28px] font-semibold tracking-[-0.025em] text-ink">
+    <main className="flex min-h-screen items-center justify-center bg-[#f5f6f8] px-4 py-10">
+      <div className={`${ui.card} w-full max-w-[400px] shadow-[0_1px_2px_rgba(16,24,40,.04),0_12px_32px_-12px_rgba(16,24,40,.12)]`}>
+        <div className="flex flex-col items-center border-b border-line bg-gradient-to-b from-brand/45 via-brand/15 to-white px-6 pb-6 pt-8 text-center">
+          <Logo variant="full" size={130} />
+          <h1 className="mt-6 text-[24px] font-semibold tracking-[-0.025em] text-ink">
             Accedi al gestionale
           </h1>
         </div>
 
-        <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+        <div className="px-6 pb-6 pt-6">
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-slate">Email</span>
+            <span className={ui.etichetta}>Email</span>
             <input
               type="email"
               autoComplete="email"
@@ -69,12 +71,12 @@ export function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@pianob.it"
-              className="rounded-[10px] border border-line bg-tint px-3.5 py-3 text-sm text-ink outline-none transition focus:border-ink/30 focus:bg-white"
+              className={`${ui.input} py-3`}
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-slate">Password</span>
+            <span className={ui.etichetta}>Password</span>
             <input
               type="password"
               autoComplete="current-password"
@@ -82,12 +84,12 @@ export function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="rounded-[10px] border border-line bg-tint px-3.5 py-3 text-sm text-ink outline-none transition focus:border-ink/30 focus:bg-white"
+              className={`${ui.input} py-3`}
             />
           </label>
 
           {error && (
-            <p className="rounded-[10px] bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
+            <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
               {error}
             </p>
           )}
@@ -95,14 +97,14 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-[15px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
+            className={`${ui.btnPrimario} mt-1 py-3.5 text-[15px]`}
           >
             {loading && <IconSpinner width={18} height={18} />}
             {loading ? "Accesso…" : "Accedi"}
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between text-[12.5px] text-muted2">
+        <div className="mt-5 flex items-center justify-between border-t border-line2 pt-4 text-[12.5px] text-muted2">
           <span>Crew &amp; admin</span>
           <button
             type="button"
@@ -115,6 +117,7 @@ export function LoginForm() {
           >
             Password dimenticata?
           </button>
+        </div>
         </div>
       </div>
     </main>

@@ -10,7 +10,9 @@ import {
   IconCheck,
   IconSpinner,
   IconDownload,
+  IconClipboard,
 } from "@/components/icons";
+import { PageHeader, ui } from "@/components/ui";
 import { MessaggioTab } from "./messaggio-tab";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
 
@@ -129,34 +131,28 @@ export function GiacenzaClient({
   const showLista = mode === "MANUALE";
 
   return (
-    <div className="flex flex-col gap-5 pb-24">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[30px] font-semibold tracking-tight">Consumi</h1>
-          <p className="mt-1 text-[13px] text-muted2">
-            Togli i prodotti usati nel turno, oppure incolla il messaggio dei
-            ragazzi e li scala in automatico.
-          </p>
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5 pb-24">
+      {/* Header + tabs modalità */}
+      <PageHeader
+        icona={<IconClipboard width={20} height={20} />}
+        titolo="Consumi"
+        sottotitolo="Togli i prodotti usati nel turno, oppure incolla il messaggio dei ragazzi e li scala in automatico."
+        azioni={
+          // eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina
+          <a href="/api/products/export" className={ui.btnSecondario}>
+            <IconDownload width={16} height={16} /> Esporta CSV
+          </a>
+        }
+      >
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-line2/60 p-1">
+          <TabBtn active={mode === "MESSAGGIO"} onClick={() => setMode("MESSAGGIO")}>
+            Da messaggio
+          </TabBtn>
+          <TabBtn active={mode === "MANUALE"} onClick={() => setMode("MANUALE")}>
+            Manuale
+          </TabBtn>
         </div>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
-        <a
-          href="/api/products/export"
-          className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:border-ink/20"
-        >
-          <IconDownload width={17} height={17} /> Esporta CSV
-        </a>
-      </div>
-
-      {/* Tabs modalità */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-line2 p-1">
-        <TabBtn active={mode === "MESSAGGIO"} onClick={() => setMode("MESSAGGIO")}>
-          Da messaggio
-        </TabBtn>
-        <TabBtn active={mode === "MANUALE"} onClick={() => setMode("MANUALE")}>
-          Manuale
-        </TabBtn>
-      </div>
+      </PageHeader>
 
       {mode === "MESSAGGIO" ? (
         <MessaggioTab
@@ -165,7 +161,7 @@ export function GiacenzaClient({
           onToast={showToast}
         />
       ) : (
-        <>
+        <div className={`${ui.card} flex flex-col gap-3 p-4`}>
           {/* Search */}
           <div className="relative">
             <IconSearch
@@ -177,7 +173,7 @@ export function GiacenzaClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cerca prodotto, fornitore…"
-              className="w-full rounded-xl border border-line bg-tint py-3 pl-11 pr-10 text-sm outline-none transition focus:border-ink/30 focus:bg-white"
+              className={`${ui.input} py-3 pl-11 pr-10`}
             />
             {search && (
               <button
@@ -199,13 +195,13 @@ export function GiacenzaClient({
               setActiveSub(sc);
             }}
           />
-        </>
+        </div>
       )}
 
       {/* Coda movimenti in attesa (modalità manuale) */}
       {showLista && nDraft > 0 && (
-        <section className="rounded-2xl border border-brand-dark/40 bg-brand/10 p-4">
-          <div className="flex items-center justify-between">
+        <section className={ui.card}>
+          <div className={`flex items-center justify-between px-4 py-3 ${ui.testata}`}>
             <h2 className="text-[14px] font-semibold">
               In coda · {nDraft} {nDraft === 1 ? "modifica" : "modifiche"}
             </h2>
@@ -214,12 +210,12 @@ export function GiacenzaClient({
                 setDrafts({});
                 setQtyInput({});
               }}
-              className="text-[12.5px] font-medium text-muted hover:text-ink"
+              className="rounded-lg px-2 py-1 text-[12.5px] font-semibold text-muted transition hover:bg-white hover:text-ink"
             >
               Svuota
             </button>
           </div>
-          <ul className="mt-3 flex flex-col gap-1.5">
+          <ul className="flex flex-col divide-y divide-line2 px-4 py-1">
             {draftEntries.map(([id, d]) => {
               const p = byId.get(id);
               if (!p) return null;
@@ -227,13 +223,13 @@ export function GiacenzaClient({
               return (
                 <li
                   key={id}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2"
+                  className="flex items-center justify-between gap-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium">
                       {p.prodotto}
                     </p>
-                    <p className="text-[11.5px] text-muted2">
+                    <p className="text-[11.5px] tabular-nums text-muted2">
                       <TipoLabel tipo={d.tipo} /> · {fmtNum(p.quantita)} →{" "}
                       <span className="font-semibold text-ink">
                         {fmtNum(nuova)}
@@ -242,7 +238,7 @@ export function GiacenzaClient({
                   </div>
                   <button
                     onClick={() => removeDraft(id)}
-                    className="grid size-7 shrink-0 place-items-center rounded-md text-muted2 hover:bg-line2 hover:text-danger"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted2 transition hover:bg-danger/10 hover:text-danger"
                   >
                     <IconClose width={15} height={15} />
                   </button>
@@ -254,7 +250,7 @@ export function GiacenzaClient({
       )}
 
       {error && (
-        <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
+        <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
           {error}
         </p>
       )}
@@ -268,13 +264,13 @@ export function GiacenzaClient({
             return (
               <div
                 key={p.id}
-                className={`rounded-2xl border bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,.04)] ${
-                  draft ? "border-brand-dark/50" : "border-line"
+                className={`${ui.card} p-4 transition ${
+                  draft ? "border-brand-dark ring-2 ring-brand/50" : ""
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="line-clamp-1 text-[14px] font-medium">
+                    <p className="line-clamp-1 text-[14px] font-semibold text-ink">
                       {p.prodotto}
                     </p>
                     <p className="mt-0.5 text-[12px] text-muted2">
@@ -282,12 +278,12 @@ export function GiacenzaClient({
                       {p.fornitore ? ` · ${p.fornitore}` : ""}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[10.5px] font-semibold tracking-wide text-muted2">
+                  <div className="shrink-0 rounded-xl bg-line2/60 px-3 py-1.5 text-right">
+                    <p className="text-[10px] font-semibold tracking-wide text-muted2">
                       GIACENZA
                     </p>
                     <p
-                      className={`text-[18px] font-semibold tabular-nums ${
+                      className={`text-[18px] font-semibold leading-tight tabular-nums ${
                         low ? "text-danger" : "text-ink"
                       }`}
                     >
@@ -306,7 +302,7 @@ export function GiacenzaClient({
                       setQtyInput((q) => ({ ...q, [p.id]: e.target.value }))
                     }
                     placeholder="q.tà"
-                    className="w-20 rounded-xl border border-line bg-tint px-3 py-2.5 text-center text-[15px] font-semibold tabular-nums outline-none focus:border-ink/30 focus:bg-white"
+                    className={`${ui.input} w-20 px-2 text-center text-[15px] font-semibold tabular-nums`}
                   />
                   <button
                     onClick={() => setMovDraft(p, "SCARICO")}
@@ -323,12 +319,10 @@ export function GiacenzaClient({
                 </div>
 
                 {draft && (
-                  <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
-                    <IconCheck
-                      width={14}
-                      height={14}
-                      className="text-brand-dark"
-                    />
+                  <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-brand/25 px-2.5 py-1.5 text-[12px] text-slate">
+                    <span className="grid size-4 shrink-0 place-items-center rounded bg-ink text-brand">
+                      <IconCheck width={11} height={11} />
+                    </span>
                     In coda: <TipoLabel tipo={draft.tipo} /> · nuova giacenza{" "}
                     <span className="font-semibold text-ink">
                       {fmtNum(nuovaGiacenza(p.quantita, draft))}
@@ -340,7 +334,7 @@ export function GiacenzaClient({
           })}
 
           {filtered.length === 0 && (
-            <div className="rounded-2xl border border-line bg-white p-8 text-center text-[13px] text-muted2">
+            <div className={`${ui.card} p-8 text-center text-[13px] text-muted2`}>
               Nessun prodotto trovato.
             </div>
           )}
@@ -356,14 +350,14 @@ export function GiacenzaClient({
       {/* Barra registra (sticky, modalità manuale) */}
       {showLista && nDraft > 0 && (
         <div className="fixed inset-x-0 bottom-[60px] z-40 px-4 lg:bottom-6 lg:left-64">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-line bg-ink px-4 py-3 text-white shadow-xl lg:px-5">
+          <div className="mx-auto flex max-w-[880px] items-center justify-between gap-3 rounded-2xl border border-ink bg-ink px-4 py-3 text-white shadow-xl ring-1 ring-brand/30 lg:px-5">
             <span className="text-[13px] font-medium">
               {nDraft} {nDraft === 1 ? "modifica" : "modifiche"} da salvare
             </span>
             <button
               onClick={submit}
               disabled={saving}
-              className="flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-[14px] font-semibold text-black transition hover:bg-brand-dark disabled:opacity-60"
+              className={`${ui.btnAccento} px-5 text-[14px]`}
             >
               {saving && <IconSpinner width={17} height={17} />}
               Salva giacenze
@@ -375,7 +369,7 @@ export function GiacenzaClient({
       {/* Toast esito */}
       {toast && (
         <div className="fixed inset-x-0 bottom-[60px] z-50 flex justify-center px-4 lg:bottom-6 lg:left-64">
-          <div className="flex items-center gap-2 rounded-xl bg-ok px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl">
+          <div className="flex items-center gap-2 rounded-xl bg-ok px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ring-1 ring-black/5">
             <IconCheck width={16} height={16} />
             {toast}
           </div>
@@ -407,7 +401,7 @@ function TabBtn({
     <button
       onClick={onClick}
       className={`rounded-lg py-2.5 text-[13px] font-semibold transition ${
-        active ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"
+        active ? "bg-ink text-brand shadow-sm" : "text-muted hover:bg-white hover:text-ink"
       }`}
     >
       {children}
