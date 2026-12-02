@@ -4,6 +4,7 @@
 // Il termine si confronta anche senza la parola d'imballo ("bt aperol" → "aperol")
 // e senza plurali ("cedrate" = "cedrata").
 
+import { articoloUnificato, trovaUnificato } from "@/lib/unificati";
 import { prisma } from "@/lib/prisma";
 import { aiConfigurata, aiErrorMessage, generaJSON } from "@/lib/ai";
 import {
@@ -128,6 +129,9 @@ export async function abbinaRighe(
   const indice = preparaIndice(prodotti);
   const daAI: number[] = [];
   righe.forEach((r, i) => {
+    const unico = articoloUnificato(r.termine);
+    const pUnico = unico ? trovaUnificato(prodotti, unico) : undefined;
+    if (pUnico) return assegna(i, pUnico.id, 1, "alias");
     const pid = aliasEsatti.get(normalizzaTermine(r.termine)) ?? aliasChiave.get(chiaveTermine(r.termine));
     if (pid && prodById.has(pid)) return assegna(i, pid, 1, "alias");
     const m = abbinaLocale(pulisciTermine(r.termine).pulito, indice);
@@ -444,7 +448,13 @@ export async function comprendiMessaggio(
     const idxAI = verifica(v.idx, v.nome);
     const idAI = idxAI ? prodotti[idxAI - 1].id : null;
     const loc = abbinaLocale(pul.pulito, indice);
-    if (pidAlias && prodById.has(pidAlias)) {
+    const unico = articoloUnificato(termine);
+    const pUnico = unico ? trovaUnificato(prodotti, unico) : undefined;
+    if (pUnico) {
+      // articolo unico per scelta del titolare (es. qualunque Coca Cola)
+      assegna(pUnico.id, 1, "alias");
+      r.certo = true;
+    } else if (pidAlias && prodById.has(pidAlias)) {
       assegna(pidAlias, 1, "alias");
       r.certo = true;
     } else if (loc && loc.score >= 1) {

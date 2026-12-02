@@ -12,6 +12,7 @@
 //  4. Senza AI: il candidato migliore, solo se nettamente il migliore.
 // Tutto ciò che non è certo resta "da confermare" per l'utente.
 
+import { articoloUnificato, trovaUnificato } from "@/lib/unificati";
 import type { PrismaClient } from "@prisma/client";
 import { aiConfigurata, aiErrorMessage, generaJSON } from "@/lib/ai";
 import { normalizzaTermine } from "@/lib/consumi";
@@ -383,11 +384,37 @@ export async function abbinaDocumento(
     };
   });
 
+  const pezzi = (r: RigaEstratta) => r.pezziPerConfezione ?? leggiFormato(r.testoOriginale || r.descrizione).pezzi;
   const daGiudicare: { i: number; riga: RigaEstratta; cands: CandidatoRiga[] }[] = [];
 
   doc.righe.forEach((r, i) => {
     const out = righe[i];
     const fornRiga = chiaveFornitore(r.fornitore) || fornDoc;
+
+    // 0) articoli che il locale tiene unificati (es. tutta la Coca Cola in «Coca Cola»):
+    // regola fissa del titolare, vale prima di tutto il resto
+    const unico = articoloUnificato(`${r.descrizione} ${r.testoOriginale ?? ""}`);
+    const pUnico = unico ? trovaUnificato(prodotti, unico) : undefined;
+    if (pUnico) {
+      const mem = chiaviMemoria({ codice: r.codice, testoOriginale: r.testoOriginale, prodotto: r.descrizione })
+        .map((k) => memEsatta.get(`${fornRiga}|${k}`) ?? memQualsiasi.get(k))
+        .find((m) => m?.productId === pUnico.id);
+      out.match = { ...cand(pUnico.id), certo: true };
+      out.fonte = "nome";
+      out.confidenza = 1;
+      // pezzi per cartone: dalla memoria se c'è; altrimenti 1 o i pezzi scritti
+      // ("X24"), scegliendo quello che dà il prezzo a pezzo più vicino all'ultimo
+      const pz = pezzi(r);
+      const scegli = () => {
+        if (!pz || pz <= 1 || r.prezzoUnit <= 0 || pUnico.prezzoUnit <= 0) return out.fattore;
+        const scarto = (f: number) => Math.abs(Math.log(r.prezzoUnit / f / pUnico.prezzoUnit));
+        return scarto(pz) < scarto(1) ? pz : 1;
+      };
+      out.fattore = mem?.fattore ?? scegli();
+      out.motivo = `Tutti i formati vanno in «${pUnico.prodotto}» (articolo unico)`;
+      out.candidati = [];
+      return;
+    }
 
     // 1) memoria delle bolle precedenti
     for (const k of chiaviMemoria({ codice: r.codice, testoOriginale: r.testoOriginale, prodotto: r.descrizione })) {
