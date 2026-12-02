@@ -94,6 +94,7 @@ FATTORE (quanti pezzi dell'articolo di magazzino ci sono in 1 unità di quantit�
 CONFIDENZA: 0.95-1 solo se è certamente lo stesso articolo; 0.8-0.9 molto probabile; 0.5-0.8 plausibile ma da verificare; sotto 0.5 dubbio.
 NOME_SCELTO: copia esattamente il nome dell'articolo scelto (null se scelta è null). Serve a verificare che il numero sia giusto.
 MOTIVO: brevissimo, in italiano, max 14 parole (es. "stesso produttore e cuvée, annata 2023", "formato diverso: 50 cl vs 75 cl").
+ESEMPI GIÀ CONFERMATI: se ricevi esempi di righe che il locale ha già abbinato in passato, sono decisioni del titolare e valgono più di ogni regola generica: usa le stesse abbreviazioni, gli stessi articoli (anche generici) e gli stessi fattori per righe simili (stesso prodotto con annata, lotto o confezione diversi). Non usarli per forzare un prodotto diverso.
 Rispondi per TUTTE le righe ricevute.`;
 
 const SCHEMA_ABBINA = {
@@ -166,6 +167,7 @@ async function giudiceAI(
   doc: DocumentoEstratto,
   daGiudicare: { i: number; riga: RigaEstratta; cands: CandidatoRiga[] }[],
   extra: Map<string, { categoria: string; tipologia: string | null }>,
+  esempi: string,
 ): Promise<Map<number, Verdetto>> {
   const out = new Map<number, Verdetto>();
   // blocchi da 25 righe in parallelo: risposte più rapide e mai troncate
@@ -189,6 +191,7 @@ async function giudiceAI(
   const esegui = async (blocco: (typeof blocchi)[number]) => {
       const testo =
         `Documento: ${doc.tipoDocumento}${doc.fornitore ? ` del fornitore "${doc.fornitore}"` : " (fornitore non indicato)"}.\n\n` +
+        esempi +
         blocco.map((b) => descriviRiga(b.i, b.riga, doc.fornitore, b.cands, extra)).join("\n\n");
       const res = await generaJSON({
         uso: "scan",
@@ -246,6 +249,7 @@ async function giudiceCatalogo(
   doc: DocumentoEstratto,
   righe: { i: number; riga: RigaEstratta }[],
   prodotti: ProdottoCatalogo[],
+  esempi: string,
 ): Promise<Map<number, Verdetto & { productId: string | null }>> {
   const out = new Map<number, Verdetto & { productId: string | null }>();
   // ordine stabile = stesso testo a ogni bolla = cache
@@ -262,6 +266,7 @@ async function giudiceCatalogo(
     const blocco = righe.slice(k, k + 30);
     const testo =
       `Documento: ${doc.tipoDocumento}${doc.fornitore ? ` del fornitore "${doc.fornitore}"` : " (fornitore non indicato)"}.\n\n` +
+      esempi +
       blocco.map((b) => descriviRiga(b.i, b.riga, doc.fornitore, [], new Map()).replace("\n  (nessun candidato)", "")).join("\n");
     const res = await generaJSON({
       uso: "scan",
@@ -329,7 +334,7 @@ export async function abbinaDocumento(
     db.product.findMany({
       select: { id: true, prodotto: true, quantita: true, fornitore: true, prezzoUnit: true, categoria: true, tipologia: true },
     }),
-    db.abbinamentoBolla.findMany({ select: { fornitore: true, chiave: true, productId: true, fattore: true, usi: true } }),
+    db.abbinamentoBolla.findMany({ select: { fornitore: true, chiave: true, productId: true, fattore: true, usi: true, updatedAt: true } }),
     db.alias.findMany({ select: { termine: true, productId: true } }),
   ]);
   const byId = new Map(prodotti.map((p) => [p.id, p]));
@@ -345,6 +350,7 @@ export async function abbinaDocumento(
   }
   const indice = costruisciIndice(prodotti);
   const fornDoc = chiaveFornitore(doc.fornitore);
+  const esempi = esempiAppresi(memoria, byId, fornDoc);
 
   const cand = (id: string): CandidatoRiga => {
     const p = byId.get(id)!;
@@ -448,7 +454,7 @@ export async function abbinaDocumento(
   let verdetti = new Map<number, Verdetto>();
   if (daGiudicare.length > 0 && aiConfigurata()) {
     try {
-      verdetti = await giudiceAI(doc, daGiudicare, extra);
+      verdetti = await giudiceAI(doc, daGiudicare, extra, esempi);
     } catch (e) {
       console.error("abbinamento bolla AI", e);
       avvisoAI = `Abbinamento intelligente non riuscito (${aiErrorMessage(e).message}): ho proposto gli articoli più simili, controllali.`;
@@ -493,7 +499,7 @@ export async function abbinaDocumento(
   );
   if (senzaArticolo.length > 0 && aiConfigurata() && !avvisoAI) {
     try {
-      const trovati = await giudiceCatalogo(doc, senzaArticolo, prodotti);
+      const trovati = await giudiceCatalogo(doc, senzaArticolo, prodotti, esempi);
       for (const { i } of senzaArticolo) {
         const v = trovati.get(i);
         // qui l'AI ha cercato tra 1800 articoli: si accettano solo proposte convinte
@@ -527,5 +533,49 @@ export async function abbinaDocumento(
     }
   }
 
+  // 7) meno domande, senza rischi: una proposta dell'AI già molto probabile
+  // diventa sicura solo se DUE prove indipendenti la confermano: stesso
+  // fornitore dell'articolo in magazzino e prezzo a pezzo praticamente uguale
+  // all'ultimo acquisto (±25%). Varianti e formati diversi hanno quasi sempre
+  // prezzi diversi, quindi questa doppia prova non scambia gli articoli.
+  for (const out of righe) {
+    const m = out.match;
+    if (!m || m.certo || out.fonte !== "ai" || out.dubbia || out.confidenza < 0.8) continue;
+    if (out.prezzoUnit <= 0 || m.prezzoUnit <= 0) continue;
+    const rapporto = out.prezzoUnit / (out.fattore || 1) / m.prezzoUnit;
+    if (rapporto < 0.8 || rapporto > 1.25) continue;
+    if (!stessoFornitore(m.fornitore, out.fornitore || doc.fornitore)) continue;
+    m.certo = true;
+    out.motivo = `${out.motivo ? `${out.motivo} · ` : ""}confermato da stesso fornitore e stesso prezzo`;
+  }
+
   return { righe, avvisoAI };
+}
+
+/**
+ * L'esperienza del locale: righe già confermate in passato (descrizione del
+ * fornitore → articolo), prima quelle dello stesso fornitore, poi le più usate.
+ * Passate all'AI come esempi: più bolle si caricano, più impara le abitudini.
+ */
+function esempiAppresi(
+  memoria: { fornitore: string; chiave: string; productId: string; fattore: number; usi: number; updatedAt: Date }[],
+  byId: Map<string, { prodotto: string }>,
+  fornDoc: string,
+): string {
+  const visti = new Set<string>();
+  const scelti = memoria
+    .filter((m) => m.chiave.startsWith("desc:") && byId.has(m.productId))
+    .sort(
+      (a, b) =>
+        Number(!!fornDoc && b.fornitore === fornDoc) - Number(!!fornDoc && a.fornitore === fornDoc) ||
+        b.usi - a.usi ||
+        b.updatedAt.getTime() - a.updatedAt.getTime(),
+    )
+    .filter((m) => (visti.has(m.chiave) ? false : (visti.add(m.chiave), true)))
+    .slice(0, 120);
+  if (scelti.length === 0) return "";
+  const righe = scelti.map(
+    (m) => `- "${m.chiave.slice(5)}" → ${byId.get(m.productId)!.prodotto}${m.fattore !== 1 ? ` (fattore ${fmt(m.fattore)})` : ""}`,
+  );
+  return `ESEMPI GIÀ CONFERMATI DAL LOCALE (descrizione sul documento → articolo del magazzino):\n${righe.join("\n")}\n\n`;
 }

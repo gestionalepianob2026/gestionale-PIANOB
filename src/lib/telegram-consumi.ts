@@ -161,7 +161,7 @@ Scrivete nel gruppo cosa avete consumato, una voce per riga:
 coca zero x6</code>
 Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco. Con «↩️ Annulla» si disfa tutto.
 
-<b>Bolle e fatture</b>: mandate una foto (dritta e leggibile) o il PDF. Più foto insieme = pagine della stessa bolla. La leggo, la abbino al magazzino e vi chiedo conferma prima di caricarla.`;
+<b>Bolle e fatture</b>: mandate una foto (dritta e leggibile) o il PDF. Potete mandare anche più fatture insieme: capisco da solo quali pagine vanno insieme. Le leggo, le abbino al magazzino e vi chiedo qui, con i pulsanti, solo le righe di cui non sono sicuro. Ogni risposta la ricordo.`;
 
 async function comando(m: TgMessage, chatId: string, cmd: string, arg: string): Promise<void> {
   const rispondi = (t: string) => inviaMessaggio(chatId, t, { rispondiA: m.message_id });
@@ -417,9 +417,9 @@ async function gestisciCallback(cq: TgCallback): Promise<void> {
   const attiva = await prisma.telegramChat.findUnique({ where: { chatId } });
   if (!attiva) return void (await rispondiCallback(cq.id, "Gruppo non attivo."));
   const [azione, a, b] = cq.data.split(":");
-  if ((azione === "bc" || azione === "bs") && a) {
+  if ((azione === "bc" || azione === "bs" || azione === "br") && a) {
     try {
-      await gestisciCallbackBolla(cq.id, chatId, m.message_id, azione, a, nomeUtente(cq.from));
+      await gestisciCallbackBolla(cq.id, chatId, m.message_id, cq.data, nomeUtente(cq.from));
     } catch (e) {
       console.error("[telegram] pulsante bolla", e);
       await rispondiCallback(cq.id, "Errore: riprova.");
