@@ -12,7 +12,7 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export type Tastiera = { text: string; callback_data: string }[][];
+export type Tastiera = ({ text: string; callback_data: string } | { text: string; url: string })[][];
 
 export type EsitoTg<T = unknown> = { ok: boolean; result?: T; errore?: string };
 
@@ -89,4 +89,28 @@ export function rispondiCallback(id: string, testo?: string) {
 
 export function cancellaMessaggio(chatId: string, messageId: number) {
   return chiama("deleteMessage", { chat_id: chatId, message_id: messageId });
+}
+
+/**
+ * Scarica un file mandato al bot (foto, PDF). Le API Bot consentono file fino
+ * a 20 MB; oltre, o in caso di errore, restituisce null.
+ */
+export async function scaricaFile(fileId: string): Promise<{ buf: Buffer; percorso: string } | null> {
+  const info = await chiamaTg<{ file_path?: string }>("getFile", { file_id: fileId });
+  const percorso = info.result?.file_path;
+  if (!info.ok || !percorso) {
+    console.warn(`[telegram] getFile: ${info.errore ?? "nessun percorso"}`);
+    return null;
+  }
+  const base = process.env.TELEGRAM_API_BASE || "https://api.telegram.org";
+  try {
+    const res = await fetch(`${base}/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${percorso}`, {
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { buf: Buffer.from(await res.arrayBuffer()), percorso };
+  } catch (e) {
+    console.warn(`[telegram] download file: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
 }

@@ -4,7 +4,8 @@ import { gestisciUpdate, type TgUpdate } from "@/lib/telegram-consumi";
 import { telegramConfigurato } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// la lettura delle bolle (AI) continua dopo la risposta a Telegram, con after()
+export const maxDuration = 300;
 
 // Telegram chiama questo indirizzo a ogni messaggio del gruppo. L'autenticità
 // si verifica con il segreto che abbiamo registrato insieme al webhook

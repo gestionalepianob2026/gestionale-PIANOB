@@ -14,8 +14,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bloccaGiacenze } from "@/lib/giacenza";
-import { cercaProdotti, normalizzaTermine, parseMessaggio } from "@/lib/consumi";
+import { cercaProdotti, normalizzaTermine, parseMessaggio, pulisciTermine } from "@/lib/consumi";
 import { abbinaRighe } from "@/lib/abbina-consumi";
+import { eBolla, gestisciBolla, gestisciCallbackBolla, type TgMessaggioMedia } from "@/lib/telegram-bolle";
 import { bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
 import { codiceAttivazioneTelegram, usaInvitoTelegram } from "@/lib/impostazioni";
 import {
@@ -36,6 +37,9 @@ type TgMessage = {
   from?: TgUser;
   text?: string;
   caption?: string;
+  photo?: TgMessaggioMedia["photo"];
+  document?: TgMessaggioMedia["document"];
+  media_group_id?: string;
   migrate_to_chat_id?: number; // il gruppo è diventato supergruppo: cambia ID
 };
 type TgChatMember = {
@@ -53,7 +57,7 @@ export type TgUpdate = {
 
 const QTA_MAX_AUTO = 60; // sopra questa quantità si chiede conferma (refuso tipo "coca 33")
 const MAX_RIGHE = 30;
-const MAX_IN_ATTESA = 6;
+const MAX_IN_ATTESA = 10;
 const FINESTRA_ANNULLO_MS = 24 * 3600 * 1000;
 
 const nomeUtente = (u?: TgUser) =>
@@ -107,9 +111,25 @@ async function gestisciMessaggio(m: TgMessage): Promise<void> {
       await prisma.telegramChat.updateMany({ where: { chatId: String(m.chat.id) }, data: { chatId: nuovo } });
     return;
   }
+  const chatId = String(m.chat.id);
+
+  // foto o PDF: è una bolla da leggere (solo nei gruppi attivati)
+  if (eBolla(m) && !m.from?.is_bot) {
+    const attiva = await prisma.telegramChat.findUnique({ where: { chatId } });
+    if (!attiva) return;
+    try {
+      await gestisciBolla(m, chatId, nomeUtente(m.from));
+    } catch (e) {
+      console.error("[telegram] bolla non gestita", e);
+      await inviaMessaggio(chatId, "⚠️ Non sono riuscito a prendere la bolla. Riprova o usa la pagina Scansiona del gestionale.", {
+        rispondiA: m.message_id,
+      });
+    }
+    return;
+  }
+
   const testo = (m.text ?? m.caption ?? "").trim();
   if (!testo || m.from?.is_bot) return;
-  const chatId = String(m.chat.id);
 
   const cmd = testo.match(/^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/);
   if (cmd) return comando(m, chatId, cmd[1].toLowerCase(), (cmd[2] ?? "").trim());
@@ -139,7 +159,9 @@ Scrivete nel gruppo cosa avete consumato, una voce per riga:
 <code>12 san pell
 3 aperol
 coca zero x6</code>
-Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco. Con «↩️ Annulla» si disfa tutto.`;
+Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco. Con «↩️ Annulla» si disfa tutto.
+
+<b>Bolle e fatture</b>: mandate una foto (dritta e leggibile) o il PDF. Più foto insieme = pagine della stessa bolla. La leggo, la abbino al magazzino e vi chiedo conferma prima di caricarla.`;
 
 async function comando(m: TgMessage, chatId: string, cmd: string, arg: string): Promise<void> {
   const rispondi = (t: string) => inviaMessaggio(chatId, t, { rispondiA: m.message_id });
@@ -225,6 +247,8 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
     const sicuro =
       !!r.productId &&
       r.qta <= QTA_MAX_AUTO &&
+      // "1 ct prosecco": un cartone sono più bottiglie, la quantità va confermata
+      !r.confezione &&
       // L'AI da sola non basta: può essere sicura al 95% e sbagliare formato
       // (es. «san pell» 25 cl invece di 50 cl). Propone, ma decide un tocco.
       (r.fonte === "alias" || r.fonte === "diretto");
@@ -233,9 +257,10 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
     const candidati = [
       ...new Set([
         ...(r.productId ? [r.productId] : []),
-        ...cercaProdotti(catalogo, r.termine, 4).map((p) => p.id),
+        ...r.alternative,
+        ...cercaProdotti(catalogo, pulisciTermine(r.termine).pulito, 4).map((p) => p.id),
       ]),
-    ].slice(0, 3);
+    ].slice(0, 4);
     if (candidati.length === 0 || inAttesa >= MAX_IN_ATTESA) return { tipo: "saltata" };
     inAttesa++;
     return { tipo: "attesa", candidati };
@@ -359,7 +384,11 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
     } else if (r.stato === "ANNULLATA") {
       linee.push(`↩️ <s>${q} × ${p ? escapeHtml(p.prodotto) : termine}</s> annullato`);
     } else if (r.stato === "IN_ATTESA") {
-      linee.push(`⏳ ${q} × «${termine}» — quale prodotto?`);
+      const avviso = pulisciTermine(r.termine).multiplo
+        ? `
+   ⚠️ scarico ${q} pezzo/i: se il cartone/confezione ne contiene di più, correggi dal gestionale`
+        : "";
+      linee.push(`⏳ ${q} × «${termine}» — quale prodotto?${avviso}`);
       for (const c of elencoCandidati(r.candidati)) {
         const cp = prod.get(c);
         if (cp)
@@ -388,6 +417,15 @@ async function gestisciCallback(cq: TgCallback): Promise<void> {
   const attiva = await prisma.telegramChat.findUnique({ where: { chatId } });
   if (!attiva) return void (await rispondiCallback(cq.id, "Gruppo non attivo."));
   const [azione, a, b] = cq.data.split(":");
+  if ((azione === "bc" || azione === "bs") && a) {
+    try {
+      await gestisciCallbackBolla(cq.id, chatId, m.message_id, azione, a, nomeUtente(cq.from));
+    } catch (e) {
+      console.error("[telegram] pulsante bolla", e);
+      await rispondiCallback(cq.id, "Errore: riprova.");
+    }
+    return;
+  }
   let esito = "";
   let messaggioId: string | null = null;
 
@@ -413,7 +451,8 @@ async function gestisciCallback(cq: TgCallback): Promise<void> {
           const mov = await scarica(tx, giac, b, r.qta, `Telegram · ${r.messaggio.mittente ?? ""}`);
           await tx.telegramRiga.update({ where: { id: r.id }, data: { movimentoId: mov } });
           // scelta umana → si impara il soprannome per la prossima volta
-          const termine = normalizzaTermine(r.termine);
+          // si memorizza senza la parola d'imballo: "bt aperol" vale anche per "aperol"
+          const termine = normalizzaTermine(pulisciTermine(r.termine).pulito);
           if (termine && termine.length <= 80)
             await tx.alias.upsert({
               where: { termine },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fmtNum, fmtQta, type ProductDTO } from "@/lib/format";
 import { ProductPicker } from "@/components/ProductPicker";
@@ -138,11 +138,16 @@ export function ScanClient({
   sottocategorie,
   products,
   aiEnabled,
+  bozza,
+  bozzaNonDisponibile = false,
 }: {
   categorie: string[];
   sottocategorie: Record<string, string[]>;
   products: ProductDTO[];
   aiEnabled: boolean;
+  /** bolla letta dal bot Telegram, da controllare e caricare qui */
+  bozza?: { id: string; risultato: Record<string, unknown> } | null;
+  bozzaNonDisponibile?: boolean;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -151,14 +156,19 @@ export function ScanClient({
   const [preparing, setPreparing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    bozzaNonDisponibile ? "Questa bolla del bot Telegram è già stata caricata o scartata (oppure non esiste più)." : null,
+  );
   const [avvisi, setAvvisi] = useState<string[]>([]);
   const [fonte, setFonte] = useState<"ai" | "xml" | null>(null);
   const [meta, setMeta] = useState<Meta>({ numero: "", fornitore: "", data: "" });
   const [righe, setRighe] = useState<Riga[] | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
-  const [invio, setInvio] = useState(nuovoInvio);
+  // bozza da Telegram: stessa chiave d'invio del pulsante nel gruppo, così la
+  // merce non si carica due volte anche se la confermano in due posti
+  const [invio, setInvio] = useState(() => (bozza ? `tg:${bozza.id}` : nuovoInvio()));
+  const [bozzaId, setBozzaId] = useState<string | null>(bozza?.id ?? null);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
@@ -202,12 +212,23 @@ export function ScanClient({
         if (data.code === "NO_API_KEY") setRighe([{ ...empty(), categoria: categorie[0] ?? "" }]); // inserimento manuale
         return;
       }
-      setFonte(data.fonte ?? "ai");
+      applica(data);
+    } catch {
+      setError("Errore di rete durante l'analisi.");
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  // Risultato della lettura (dal sito o dal bot Telegram) → righe da controllare.
+  function applica(data: Record<string, unknown> & { righe?: Record<string, unknown>[] }) {
+    {
+      setFonte((data.fonte as "ai" | "xml") ?? "ai");
       setAvvisi(Array.isArray(data.avvisi) ? data.avvisi : []);
       setMeta({
-        numero: data.numero ?? "",
-        fornitore: data.fornitore ?? "",
-        data: data.data ?? "",
+        numero: (data.numero as string) ?? "",
+        fornitore: (data.fornitore as string) ?? "",
+        data: (data.data as string) ?? "",
       });
       const lette: Riga[] = (data.righe ?? []).map((r: Record<string, unknown>) => {
         const match = r.match as { id: string; certo: boolean } | null;
@@ -241,12 +262,17 @@ export function ScanClient({
       setRighe(lette.length ? lette : [{ ...empty(), categoria: categorie[0] ?? "" }]);
       if (lette.length === 0)
         setError("Nessuna riga rilevata. Aggiungile a mano o riprova con una foto più nitida.");
-    } catch {
-      setError("Errore di rete durante l'analisi.");
-    } finally {
-      setAnalyzing(false);
     }
   }
+
+  // apertura dal pulsante del bot: la bolla è già letta
+  const bozzaApplicata = useRef(false);
+  useEffect(() => {
+    if (!bozza || bozzaApplicata.current) return;
+    bozzaApplicata.current = true;
+    applica(bozza.risultato as Parameters<typeof applica>[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bozza]);
 
   function setRiga(i: number, patch: Partial<Riga>) {
     setRighe((rs) => rs!.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -257,6 +283,7 @@ export function ScanClient({
 
   function reset() {
     setInvio(nuovoInvio());
+    setBozzaId(null);
     setFiles([]);
     setPreviews({});
     setRighe(null);
@@ -295,6 +322,7 @@ export function ScanClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           invio,
+          bozza: bozzaId,
           numero: meta.numero || null,
           fornitore: meta.fornitore || null,
           data: meta.data || null,

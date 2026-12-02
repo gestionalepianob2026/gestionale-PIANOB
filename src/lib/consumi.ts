@@ -13,6 +13,52 @@ export function normalizzaTermine(s: string): string {
 
 export type RigaMessaggio = { qta: number; termine: string; raw: string };
 
+// --- Parole d'imballo ---------------------------------------------------------
+// I ragazzi scrivono "3 bt aperol", "2 buste di avocado", "1 ct prosecco",
+// "latta di ceci": la parola d'imballo non fa parte del nome del prodotto e
+// impedisce di trovarlo. Si toglie per cercare (il termine originale resta).
+
+const IMBALLI_SINGOLI = [
+  "bt", "btg", "bott", "bottiglia", "bottiglie", "busta", "buste", "bustina", "bustine", "pz", "pezzo",
+  "pezzi", "lattina", "lattine", "latta", "secchiello", "secchio", "brik", "brick", "vaschetta",
+  "vaschette", "barattolo", "barattoli", "vasetto", "vasetti", "sacco", "sacchetto", "sacchetti",
+  "rotolo", "rotoli", "kg", "gr", "lt", "fusto", "fusti", "tanica",
+];
+// imballi che contengono PIÙ pezzi: la quantità scritta non è quella da scaricare
+const IMBALLI_MULTIPLI = [
+  "ct", "cartone", "cartoni", "conf", "confezione", "confezioni", "pacc", "pacco", "pacchi", "cassa",
+  "casse", "cassetta", "cassette", "fardello", "fardelli", "scatola", "scatole", "box",
+];
+const RE_IMBALLO = new RegExp(
+  `^(?:(${[...IMBALLI_SINGOLI, ...IMBALLI_MULTIPLI].join("|")})\\b\\.?\\s*(?:(?:di|da|de|ti)\\s+)?)`,
+  "i",
+);
+
+/**
+ * Toglie la parola d'imballo iniziale: "bt Beaufort extra brut" → "Beaufort extra brut".
+ * `multiplo` = l'imballo contiene più pezzi (cartone, confezione…).
+ */
+export function pulisciTermine(termine: string): { pulito: string; imballo: string | null; multiplo: boolean } {
+  const t = termine.trim();
+  const m = t.match(RE_IMBALLO);
+  if (!m) return { pulito: t, imballo: null, multiplo: false };
+  const resto = t.slice(m[0].length).trim();
+  // "latte intero" non è "latta"; se togliendo non resta niente il termine è il prodotto stesso
+  if (!resto) return { pulito: t, imballo: null, multiplo: false };
+  const imballo = m[1].toLowerCase();
+  return { pulito: resto, imballo, multiplo: IMBALLI_MULTIPLI.includes(imballo) };
+}
+
+/** Radice di una parola per ignorare singolare/plurale: "cedrate"/"cedrata" → "cedrat". */
+export function radice(w: string): string {
+  return w.length >= 4 && /[aeiou]$/.test(w) ? w.slice(0, -1) : w;
+}
+
+/** Chiave di confronto di un soprannome: normalizzato, senza imballo, senza plurali. */
+export function chiaveTermine(termine: string): string {
+  return normalizzaTermine(pulisciTermine(termine).pulito).split(" ").filter(Boolean).map(radice).join(" ");
+}
+
 // --- Abbinamento locale deterministico (senza AI) ---------------------------
 // Serve a riconoscere i termini "chiari" senza chiamare l'API: solo quando il
 // prodotto è certo (nome esatto o unico candidato) si abbina qui; tutto ciò che
@@ -33,6 +79,8 @@ export function preparaIndice(
 /** true se il token `t` combacia con la parola `w` (esatto o prefisso ≥3 char). */
 function tokenMatch(t: string, w: string): boolean {
   if (t === w) return true;
+  // singolare/plurale: "cedrate" = "cedrata", "crodini" = "crodino"
+  if (t.length >= 4 && radice(t) === radice(w)) return true;
   // abbreviazione del termine ("san" → "sanpellegrino"); NON il contrario:
   // "ginger" non deve combaciare con la parola "gin"
   if (t.length >= 3 && w.startsWith(t)) return true;
@@ -58,7 +106,8 @@ export function abbinaLocale(
 
   // 1) match esatto sul nome normalizzato
   // (due articoli con lo stesso nome = ambiguo: decide l'utente, non a caso)
-  const esatti = indice.filter((p) => p.norm === norm);
+  const chiave = tks.map(radice).join(" ");
+  const esatti = indice.filter((p) => p.norm === norm || p.words.map(radice).join(" ") === chiave);
   if (esatti.length === 1) return { productId: esatti[0].id, score: 1 };
   if (esatti.length > 1) return null;
 

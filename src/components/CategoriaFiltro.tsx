@@ -2,17 +2,9 @@
 
 import { useMemo } from "react";
 
-// Macro-categorie nell'ordine voluto dal locale. CARTOPLASTICA è sempre mostrata
-// (per ora vuota); eventuali altre categorie create a mano vanno in coda.
-export const ORDINE_CATEGORIE = [
-  "CUCINA",
-  "STRUZZICHERIA",
-  "CAFFETTERIA",
-  "BEVANDE",
-  "ALCOLICI",
-  "VINI",
-  "CARTOPLASTICA",
-];
+import { ORDINE_CATEGORIE } from "@/lib/categorie";
+
+export { ORDINE_CATEGORIE };
 
 // Valore speciale per "prodotti senza sottocategoria"
 export const SENZA_SOTTO = "__senza__";

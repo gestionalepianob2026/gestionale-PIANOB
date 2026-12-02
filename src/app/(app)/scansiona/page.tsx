@@ -2,11 +2,21 @@ import { prisma } from "@/lib/prisma";
 import { aiConfigurata } from "@/lib/ai";
 import type { ProductDTO } from "@/lib/format";
 import { ScanClient } from "./scan-client";
-import { ORDINE_CATEGORIE } from "@/components/CategoriaFiltro";
+import { ORDINE_CATEGORIE } from "@/lib/categorie";
+import { bozzaPerScansiona } from "@/lib/telegram-bolle";
 
 export const dynamic = "force-dynamic";
 
-export default async function ScansionaPage() {
+export default async function ScansionaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [k: string]: string | string[] | undefined }>;
+}) {
+  // ?bozza=… arriva dal pulsante del bot Telegram: bolla già letta da controllare
+  const { bozza: bozzaParam } = await searchParams;
+  const bozzaId = typeof bozzaParam === "string" ? bozzaParam.slice(0, 40) : null;
+  const risultatoBozza = bozzaId ? await bozzaPerScansiona(bozzaId) : null;
+
   const rows = await prisma.product.findMany({
     orderBy: { prodotto: "asc" },
     select: {
@@ -42,6 +52,8 @@ export default async function ScansionaPage() {
       sottocategorie={sottocategorie}
       products={rows as ProductDTO[]}
       aiEnabled={aiConfigurata()}
+      bozza={bozzaId && risultatoBozza ? { id: bozzaId, risultato: risultatoBozza as unknown as Record<string, unknown> } : null}
+      bozzaNonDisponibile={!!bozzaId && !risultatoBozza}
     />
   );
 }

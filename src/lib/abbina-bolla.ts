@@ -74,14 +74,17 @@ I fornitori scrivono i nomi in modo molto diverso dal magazzino. Riconosci:
 - formati: "L0,75" = "0,75 L" = "75 CL" = "CL.75" = "BT 750ML" (bottiglia standard); "MAGNUM"/"MG" = 1,5 L; "VAP" = vetro a perdere; "PET" = plastica;
 - annate abbreviate: "23" o "'23" = 2023; parole commerciali inutili: codici interni, lotti, "NEW PACK", "SENZA BOX", "ASTUCCIO", gradazione alcolica.
 
+- marchi commerciali e nomi di fantasia: "ESTATHE" = Estathè (Ferrero) = tè freddo; "VINTAGE POT." = patatine (potato chips); "LOLLO" = lattuga lollo; "CILIEGINO" = pomodorino; "RAPE ROSSE" = barbabietole.
+
 REGOLE PER SCEGLIERE
 1. Stesso articolo = stessa marca/produttore + stesso prodotto/cuvée + stessa variante + stesso formato.
-2. Varianti diverse sono articoli DIVERSI: Zero/normale, rosso/bianco/rosato, gusti diversi, Brut/Extra Brut/Nature, riserve, età diverse (12 anni ≠ 7 anni), capacità diverse (33 cl ≠ 50 cl ≠ 75 cl; 0,75 ≠ magnum). Se esiste solo la variante o il formato sbagliato rispondi null: meglio creare un articolo nuovo che caricare quello sbagliato.
-3. Vini con annata diversa: se nel magazzino lo stesso vino c'è solo con un'altra annata (o senza annata), sceglilo con confidenza al massimo 0.8 e scrivilo nel motivo. Se c'è anche l'annata giusta, scegli quella.
-4. Il nome del magazzino è spesso più corto ("Maillart Platine", "Acqua San Pellegrino") o senza formato: va bene, purché non ci sia un candidato più preciso.
-5. Nel magazzino ci sono DOPPIONI (lo stesso prodotto scritto in due modi). Se più candidati sono lo stesso prodotto scegli: quello con lo stesso fornitore della bolla; a parità, quello col prezzo più vicino; a parità, quello con giacenza maggiore. Segnalalo nel motivo ("doppione in magazzino").
-6. Usa il PREZZO come indizio: lo stesso articolo ha di solito un prezzo simile all'ultimo acquisto; un prezzo molto diverso indica un altro formato o un collo invece del pezzo.
-7. Se nessun candidato è lo stesso prodotto: scelta null (con confidenza alta se sei sicuro che non c'è). Non scegliere mai un candidato che nel motivo descrivi come "non presente", "prodotto diverso" o "variante diversa": in quel caso la scelta è null.
+2. Varianti diverse sono articoli DIVERSI: Zero/normale, rosso/bianco/rosato, gusti diversi, Brut/Extra Brut/Nature, riserve, età diverse (12 anni ≠ 7 anni), capacità diverse (33 cl ≠ 50 cl ≠ 75 cl; 0,75 ≠ magnum), senza lattosio/normale, 0% grassi/intero. Se esiste solo la variante o il formato sbagliato rispondi null: meglio creare un articolo nuovo che caricare quello sbagliato.
+3. Fresco e lavorato sono articoli DIVERSI: un prodotto fresco (funghi, patate, verdure crude, carne cruda) NON è la sua versione "al vapore", "cotta", "grigliata", "surgelata", "sott'olio", "a cubetti", "purè", e viceversa.
+4. Vini con annata diversa: se nel magazzino lo stesso vino c'è solo con un'altra annata (o senza annata), sceglilo con confidenza al massimo 0.8 e scrivilo nel motivo. Se c'è anche l'annata giusta, scegli quella.
+5. Il nome del magazzino è spesso più corto ("Maillart Platine", "Acqua San Pellegrino") o senza formato: va bene, purché non ci sia un candidato più preciso. Il magazzino può avere un articolo GENERICO che copre tutta una famiglia di prodotti di quel fornitore (es. "Patatine" per tutte le buste di patatine, "Continisio Pomodorini" per i pomodorini di ogni varietà): se non c'è un articolo più specifico, scegli quello generico con confidenza 0.7-0.85 e scrivi "articolo generico" nel motivo.
+6. Nel magazzino ci sono DOPPIONI (lo stesso prodotto scritto in due modi). Se più candidati sono lo stesso prodotto scegli, nell'ordine: quello che riporta lo stesso formato della riga (es. "cl. 33" per una riga 33 cl); quello con lo stesso fornitore della bolla; quello col prezzo più vicino; quello con giacenza maggiore. Segnalalo nel motivo ("doppione in magazzino").
+7. Usa il PREZZO come indizio: lo stesso articolo ha di solito un prezzo simile all'ultimo acquisto; un prezzo molto diverso indica un altro formato o un collo invece del pezzo.
+8. Se nessun candidato è lo stesso prodotto: scelta null (con confidenza alta se sei sicuro che non c'è). Non scegliere mai un candidato che nel motivo descrivi come "non presente", "prodotto diverso" o "variante diversa": in quel caso la scelta è null.
 
 FATTORE (quanti pezzi dell'articolo di magazzino ci sono in 1 unità di quantità della riga). Di norma 1.
 - Diverso da 1 solo con un indizio chiaro: la riga è un collo ("CT", "CF", "CRT", "cartone", "X24", "6x75") E l'articolo di magazzino è il pezzo singolo, confermato dal prezzo (prezzo riga ≈ fattore × prezzo magazzino) o dal nome del magazzino senza confezione.
@@ -89,6 +92,7 @@ FATTORE (quanti pezzi dell'articolo di magazzino ci sono in 1 unità di quantit�
 - Esempio: riga "COCA COLA VETRO 33CL X24", 2 CT a 14,40 €; magazzino "Coca Cola 33cl" a 0,60 € → fattore 24.
 
 CONFIDENZA: 0.95-1 solo se è certamente lo stesso articolo; 0.8-0.9 molto probabile; 0.5-0.8 plausibile ma da verificare; sotto 0.5 dubbio.
+NOME_SCELTO: copia esattamente il nome dell'articolo scelto (null se scelta è null). Serve a verificare che il numero sia giusto.
 MOTIVO: brevissimo, in italiano, max 14 parole (es. "stesso produttore e cuvée, annata 2023", "formato diverso: 50 cl vs 75 cl").
 Rispondi per TUTTE le righe ricevute.`;
 
@@ -102,10 +106,12 @@ const SCHEMA_ABBINA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["riga", "scelta", "confidenza", "fattore", "motivo"],
+        required: ["riga", "scelta", "nome_scelto", "confidenza", "fattore", "motivo"],
         properties: {
           riga: { type: "integer" },
           scelta: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          // il nome dell'articolo scelto, copiato: se non corrisponde al numero la scelta è scartata
+          nome_scelto: { anyOf: [{ type: "string" }, { type: "null" }] },
           confidenza: { type: "number" },
           fattore: { type: "number" },
           motivo: { type: "string" },
@@ -116,6 +122,20 @@ const SCHEMA_ABBINA = {
 } as const;
 
 type Verdetto = { scelta: number | null; confidenza: number; fattore: number; motivo: string };
+type VerdettoAI = Partial<Verdetto & { riga: number; nome_scelto: string | null }>;
+
+/**
+ * Il numero scelto dall'AI è coerente col nome che ha copiato? Se no, si cerca
+ * il nome tra le opzioni; se non c'è, la scelta non vale (meglio chiedere).
+ */
+function sceltaVerificata(v: VerdettoAI, opzioni: { prodotto: string }[]): number | null {
+  const n = typeof v.scelta === "number" && v.scelta >= 1 && v.scelta <= opzioni.length ? v.scelta : null;
+  const nome = normalizzaTermine(v.nome_scelto ?? "");
+  if (n === null || !nome) return n;
+  if (normalizzaTermine(opzioni[n - 1].prodotto) === nome) return n;
+  const k = opzioni.findIndex((o) => normalizzaTermine(o.prodotto) === nome);
+  return k >= 0 ? k + 1 : null;
+}
 
 const fmt = (n: number) => (Math.round(n * 100) / 100).toString().replace(".", ",");
 
@@ -180,13 +200,12 @@ async function giudiceAI(
         sforzo: "medium",
       });
       if (res.esito !== "ok") throw new Error(`abbinamento AI: ${res.esito}`);
-      const parsed = JSON.parse(res.testo) as { risultati?: Partial<Verdetto & { riga: number }>[] };
+      const parsed = JSON.parse(res.testo) as { risultati?: VerdettoAI[] };
       for (const v of parsed.risultati ?? []) {
         if (typeof v.riga !== "number") continue;
         const b = blocco.find((x) => x.i === v.riga);
         if (!b) continue;
-        const scelta =
-          typeof v.scelta === "number" && v.scelta >= 1 && v.scelta <= b.cands.length ? v.scelta : null;
+        const scelta = sceltaVerificata(v, b.cands);
         const fattore = Number(v.fattore);
         out.set(v.riga, {
           scelta,
@@ -202,6 +221,97 @@ async function giudiceAI(
     console.error("abbinamento bolla: blocco non riuscito", errore);
   }
   return out;
+}
+
+// --- Seconda ricerca: tutto il magazzino ---------------------------------------
+// Le righe che sembrano "nuove" possono avere in magazzino un nome che non ha
+// nessuna parola in comune con la bolla ("VINTAGE POT. SALE MARINO" = "Patatine",
+// "ESTATHE PESCA" = "Tè Pesca"). Prima di creare un doppione l'AI guarda l'intero
+// catalogo (messo in cache: dalla seconda bolla costa ~1/10).
+
+const SYSTEM_CATALOGO = `${SYSTEM_ABBINA}
+
+QUESTA VOLTA non ci sono candidati: per queste righe una prima ricerca per nome non ha trovato nulla di sicuro. Cerca tu nell'intero CATALOGO DEL MAGAZZINO qui sotto (una riga per articolo: numero<TAB>nome | categoria | fornitore | ultimo prezzo). "scelta" è il NUMERO dell'articolo nel catalogo, oppure null se il prodotto non c'è davvero. Ragiona per significato, non per parole uguali, ma rispetta tutte le regole (varianti, formati, fresco/lavorato): nel dubbio null.`;
+
+type ProdottoCatalogo = {
+  id: string;
+  prodotto: string;
+  categoria: string;
+  tipologia: string | null;
+  fornitore: string | null;
+  prezzoUnit: number;
+};
+
+async function giudiceCatalogo(
+  doc: DocumentoEstratto,
+  righe: { i: number; riga: RigaEstratta }[],
+  prodotti: ProdottoCatalogo[],
+): Promise<Map<number, Verdetto & { productId: string | null }>> {
+  const out = new Map<number, Verdetto & { productId: string | null }>();
+  // ordine stabile = stesso testo a ogni bolla = cache
+  const ordinati = [...prodotti].sort((a, b) => a.prodotto.localeCompare(b.prodotto, "it") || a.id.localeCompare(b.id));
+  const catalogo = ordinati
+    .map(
+      (p, k) =>
+        `${k + 1}\t${p.prodotto} | ${p.categoria}${p.tipologia ? `/${p.tipologia}` : ""}` +
+        (p.fornitore ? ` | ${p.fornitore}` : " | -") +
+        (p.prezzoUnit > 0 ? ` | ${fmt(p.prezzoUnit)} €` : ""),
+    )
+    .join("\n");
+  for (let k = 0; k < righe.length; k += 30) {
+    const blocco = righe.slice(k, k + 30);
+    const testo =
+      `Documento: ${doc.tipoDocumento}${doc.fornitore ? ` del fornitore "${doc.fornitore}"` : " (fornitore non indicato)"}.\n\n` +
+      blocco.map((b) => descriviRiga(b.i, b.riga, doc.fornitore, [], new Map()).replace("\n  (nessun candidato)", "")).join("\n");
+    const res = await generaJSON({
+      uso: "scan",
+      system: SYSTEM_CATALOGO,
+      contestoStabile: `CATALOGO DEL MAGAZZINO:\n${catalogo}`,
+      parti: [{ tipo: "testo", testo }],
+      schema: SCHEMA_ABBINA as unknown as Record<string, unknown>,
+      nomeSchema: "abbinamenti_catalogo",
+      maxTokens: 8000,
+      sforzo: "medium",
+    });
+    if (res.esito !== "ok") throw new Error(`ricerca nel magazzino: ${res.esito}`);
+    const parsed = JSON.parse(res.testo) as { risultati?: VerdettoAI[] };
+    for (const v of parsed.risultati ?? []) {
+      if (typeof v.riga !== "number" || !blocco.some((b) => b.i === v.riga)) continue;
+      const n = sceltaVerificata(v, ordinati);
+      const p = n !== null ? ordinati[n - 1] : null;
+      const fattore = Number(v.fattore);
+      out.set(v.riga, {
+        scelta: n,
+        productId: p?.id ?? null,
+        confidenza: Math.min(1, Math.max(0, Number(v.confidenza) || 0)),
+        fattore: Number.isFinite(fattore) && fattore >= 1 && fattore <= 500 ? Math.round(fattore * 1000) / 1000 : 1,
+        motivo: String(v.motivo ?? "").slice(0, 140),
+      });
+    }
+  }
+  return out;
+}
+
+// --- Fornitori -----------------------------------------------------------------
+
+const FORME_SOCIETARIE = new Set([
+  "srl", "srls", "spa", "snc", "sas", "sapa", "soc", "coop", "societa", "cooperativa", "agricola",
+  "s", "r", "l", "p", "a", "n", "c", "di", "e", "ditta", "f", "lli", "fratelli", "group", "distribuzione",
+]);
+
+/** Parole che identificano un fornitore ("Continisio Angelantonio" → continisio, angelantonio). */
+function paroleFornitore(nome: string | null | undefined): string[] {
+  return normalizzaTermine(nome ?? "")
+    .split(" ")
+    .filter((w) => w.length >= 3 && !FORME_SOCIETARIE.has(w));
+}
+
+/** true se due nomi indicano lo stesso fornitore ("Dimarno Group S.r.l." ≈ "Dimarno"). */
+export function stessoFornitore(a: string | null | undefined, b: string | null | undefined): boolean {
+  const pa = paroleFornitore(a);
+  const pb = paroleFornitore(b);
+  if (pa.length === 0 || pb.length === 0) return false;
+  return pa[0] === pb[0] || pa.some((w) => w.length >= 5 && pb.includes(w));
 }
 
 // --- Abbinamento completo ----------------------------------------------------
@@ -289,12 +399,25 @@ export async function abbinaDocumento(
       }
     }
 
-    // candidati per somiglianza (servono anche per i pulsanti di scelta)
-    const simili = cercaSimili(indice, `${r.testoOriginale || ""} ${r.descrizione}`, {
-      fornitore: r.fornitore || doc.fornitore,
-      max: 12,
-    });
-    out.candidati = simili.map((c) => cand(c.id));
+    // candidati per somiglianza (servono anche per i pulsanti di scelta) più gli
+    // articoli più vicini dello STESSO fornitore: le descrizioni delle bolle sono
+    // piene di parole inutili ("CAT II ORG.ITALIA -PUGLIA-") che abbassano il
+    // punteggio dell'articolo giusto
+    const testoRiga = `${r.testoOriginale || ""} ${r.descrizione}`;
+    const fornNome = r.fornitore || doc.fornitore;
+    const ampi = cercaSimili(indice, testoRiga, { fornitore: fornNome, max: 200, minimo: 0.03 });
+    const ids = ampi.filter((c) => c.score >= 0.1).slice(0, 12).map((c) => c.id);
+    if (fornNome) {
+      const delFornitore = ampi
+        .filter((c) => {
+          const p = byId.get(c.id)!;
+          return stessoFornitore(p.fornitore, fornNome) || stessoFornitore(p.prodotto, fornNome);
+        })
+        .slice(0, 6)
+        .map((c) => c.id);
+      for (const id of delFornitore) if (!ids.includes(id)) ids.push(id);
+    }
+    out.candidati = ids.map(cand);
     if (out.match) {
       out.candidati = out.candidati.filter((c) => c.id !== out.match!.id).slice(0, 5);
       return;
@@ -362,6 +485,46 @@ export async function abbinaDocumento(
       }
     }
     out.candidati = cands.filter((c) => c.id !== out.match?.id).slice(0, 5);
+  }
+
+  // 5) righe ancora "nuove": l'AI cerca nell'intero magazzino prima di creare un doppione
+  const senzaArticolo = righe.flatMap((out, i) =>
+    !out.match && (out.fonte === "nessuno" || out.fonte === "simile") ? [{ i, riga: doc.righe[i] }] : [],
+  );
+  if (senzaArticolo.length > 0 && aiConfigurata() && !avvisoAI) {
+    try {
+      const trovati = await giudiceCatalogo(doc, senzaArticolo, prodotti);
+      for (const { i } of senzaArticolo) {
+        const v = trovati.get(i);
+        // qui l'AI ha cercato tra 1800 articoli: si accettano solo proposte convinte
+        if (!v?.productId || v.confidenza < 0.65 || !byId.has(v.productId)) continue;
+        const out = righe[i];
+        out.match = { ...cand(v.productId), certo: v.confidenza >= SOGLIA_AI_CERTO };
+        out.fonte = "ai";
+        out.confidenza = v.confidenza;
+        out.fattore = v.fattore;
+        out.motivo = v.motivo ? `${v.motivo} (cercato in tutto il magazzino)` : "Trovato cercando in tutto il magazzino";
+        out.candidati = out.candidati.filter((c) => c.id !== v.productId).slice(0, 5);
+      }
+    } catch (e) {
+      // non grave: le righe restano "nuove" e l'utente può sempre scegliere a mano
+      console.error("abbinamento bolla: ricerca nel magazzino non riuscita", e);
+    }
+  }
+
+  // 6) controllo del prezzo: lo stesso articolo costa più o meno come l'ultima
+  // volta. Un prezzo per pezzo 3 volte più alto o più basso vuol dire, quasi
+  // sempre, articolo o fattore cartone→pezzi sbagliato: si chiede conferma.
+  for (const out of righe) {
+    const m = out.match;
+    if (!m || out.prezzoUnit <= 0 || m.prezzoUnit <= 0) continue;
+    const perPezzo = out.prezzoUnit / (out.fattore || 1);
+    const rapporto = perPezzo / m.prezzoUnit;
+    if (rapporto > 3 || rapporto < 1 / 3) {
+      m.certo = false;
+      out.confidenza = Math.min(out.confidenza, 0.7);
+      out.motivo = `${out.motivo ? `${out.motivo} · ` : ""}prezzo ${fmt(perPezzo)} € a pezzo contro ${fmt(m.prezzoUnit)} € dell'ultima volta: controlla articolo e pezzi per confezione`;
+    }
   }
 
   return { righe, avvisoAI };

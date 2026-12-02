@@ -20,24 +20,24 @@ model User {
 }
 
 model Product {
-  id         String   @id @default(cuid())
-  prodotto   String
-  categoria  String   // Vini | Bollicine | Bevande | Rum | Whisky | Alimenti ...
-  tipologia  String?  // solo vini: Rosso | Bianco | Bollicina | Champagne ...
-  zona       String?  // solo vini: regione/area
-  fornitore  String?
-  prezzoUnit Float    @default(0) // imponibile unitario (netto IVA)
-  ivaRate    Float    @default(22) // aliquota IVA %
-  quantita   Float    @default(0) // giacenza in magazzino
-  unita      String?  // unità della giacenza: bt, kg, g, pz, L, conf. ... (null = pezzi)
-  sogliaMin  Float    @default(0) // soglia sotto scorta
-  bollaId    String?
-  bolla      Bolla?   @relation(fields: [bollaId], references: [id])
-  movimenti  Movimento[]
-  aliases    Alias[]
+  id               String             @id @default(cuid())
+  prodotto         String
+  categoria        String // Vini | Bollicine | Bevande | Rum | Whisky | Alimenti ...
+  tipologia        String? // solo vini: Rosso | Bianco | Bollicina | Champagne ...
+  zona             String? // solo vini: regione/area
+  fornitore        String?
+  prezzoUnit       Float              @default(0) // imponibile unitario (netto IVA)
+  ivaRate          Float              @default(22) // aliquota IVA %
+  quantita         Float              @default(0) // giacenza in magazzino
+  unita            String? // unità della giacenza: bt, kg, g, pz, L, conf. ... (null = pezzi)
+  sogliaMin        Float              @default(0) // soglia sotto scorta
+  bollaId          String?
+  bolla            Bolla?             @relation(fields: [bollaId], references: [id])
+  movimenti        Movimento[]
+  aliases          Alias[]
   abbinamentiBolla AbbinamentoBolla[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   @@index([categoria])
   @@index([prodotto])
@@ -92,7 +92,7 @@ model Bolla {
   data      DateTime?
   totale    Float     @default(0)
   imagePath String?
-  rawJson   String?   // risposta grezza AI
+  rawJson   String? // risposta grezza AI
   userId    String?
   user      User?     @relation(fields: [userId], references: [id])
   createdAt DateTime  @default(now())
@@ -105,10 +105,10 @@ model Movimento {
   id        String   @id @default(cuid())
   productId String
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  tipo      String   // CARICO | SCARICO | RETTIFICA
-  quantita  Float    // magnitudine del movimento (sempre positiva)
-  qtaPrima  Float    // giacenza prima del movimento
-  qtaDopo   Float    // giacenza dopo il movimento
+  tipo      String // CARICO | SCARICO | RETTIFICA
+  quantita  Float // magnitudine del movimento (sempre positiva)
+  qtaPrima  Float // giacenza prima del movimento
+  qtaDopo   Float // giacenza dopo il movimento
   note      String?
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
@@ -168,4 +168,28 @@ model TelegramRiga {
   createdAt   DateTime          @default(now())
 
   @@index([messaggioId])
+}
+
+// Bolla mandata al bot Telegram (foto/PDF): letta dall'AI e in attesa di
+// conferma, con un tocco nel gruppo o controllata nella pagina Scansiona.
+// La chiave unica (chat, messaggio) impedisce di leggerla/caricarla due volte.
+model BozzaBolla {
+  id          String   @id @default(cuid())
+  chatId      String
+  messageId   Int
+  mittente    String?
+  // ELABORAZIONE | IN_ATTESA | CARICATA | SCARTATA | ERRORE
+  stato       String
+  risultato   String? // JSON: lo stesso risultato della pagina Scansiona
+  errore      String?
+  rispostaId  Int? // messaggio del bot con il riepilogo (per aggiornarlo)
+  // album di foto (più pagine della stessa bolla): Telegram manda un messaggio per foto
+  gruppoMedia String?
+  file        String[] // file_id di Telegram da leggere
+  bollaId     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([chatId, messageId])
+  @@unique([chatId, gruppoMedia])
 }

@@ -23,7 +23,7 @@ services:
       initial_delay_seconds: 20
     envs:
       - key: AI_PROVIDER
-        value: openai
+        value: anthropic # API di Claude: Sonnet per le bolle, Haiku per i consumi
       # Indirizzo pubblico del sito (serve al collegamento del bot Telegram).
       - key: PUBLIC_URL
         value: ${APP_URL}
@@ -33,7 +33,7 @@ services:
         scope: RUN_AND_BUILD_TIME
       - key: AUTH_SECRET
         type: SECRET
-      - key: OPENAI_API_KEY
+      - key: ANTHROPIC_API_KEY
         type: SECRET
       - key: TELEGRAM_BOT_TOKEN
         type: SECRET
