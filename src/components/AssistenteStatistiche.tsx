@@ -2,26 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IconDownload, IconSpinner, IconChart, IconDoc } from "@/components/icons";
+import { csvReport, mostra, type Risposta } from "@/lib/report-statistiche";
 
-type Formato = "testo" | "numero" | "euro" | "percento" | "data" | "giorni" | "sino";
-type Valore = string | number | null;
-type Foglio = {
-  nome: string;
-  colonne: { key: string; label: string; formato: Formato }[];
-  righe: Record<string, Valore>[];
-  totali: Record<string, Valore> | null;
-};
-type Risposta = {
-  titolo: string;
-  sottotitolo: string;
-  periodo: string;
-  osservazioni: string[];
-  avviso: string | null;
-  fogli: Foglio[];
-  piano: unknown;
-  excel: string;
-  nomeFile: string;
-};
 type Messaggio = { id: number; domanda: string; risposta?: Risposta; errore?: string };
 
 const SUGGERIMENTI = [
@@ -35,21 +17,6 @@ const SUGGERIMENTI = [
 
 const FASI = ["Capisco la richiesta…", "Calcolo i numeri dal magazzino…", "Scrivo le osservazioni…", "Impagino l'Excel…"];
 
-const nf = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 });
-const ef = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-
-function mostra(v: Valore, f: Formato): string {
-  if (v === null || v === undefined || v === "") return "–";
-  if (typeof v === "string") {
-    if (f === "data" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split("-").reverse().join("/");
-    return v;
-  }
-  if (f === "euro") return ef.format(v);
-  if (f === "percento") return `${nf.format(Math.round(v * 1000) / 10)}%`;
-  if (f === "giorni") return `${nf.format(Math.round(v))} gg`;
-  return nf.format(Math.round(v * 100) / 100);
-}
-
 function scaricaExcel(r: Risposta) {
   const bin = atob(r.excel);
   const buf = new Uint8Array(bin.length);
@@ -57,21 +24,9 @@ function scaricaExcel(r: Risposta) {
   salva(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), r.nomeFile);
 }
 
-function scaricaCsv(r: Risposta, f: Foglio) {
-  const cella = (v: Valore, fm: Formato) => {
-    let s: string;
-    if (v === null) s = "";
-    else if (typeof v === "number") s = (fm === "percento" ? Math.round(v * 1000) / 10 : Math.round(v * 100) / 100).toString().replace(".", ",");
-    else s = fm === "data" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : v;
-    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const righe = [
-    f.colonne.map((c) => cella(c.label + (c.formato === "percento" ? " (%)" : c.formato === "euro" ? " (€)" : ""), "testo")).join(";"),
-    ...f.righe.map((r) => f.colonne.map((c) => cella(r[c.key], c.formato)).join(";")),
-    ...(f.totali ? [f.colonne.map((c) => cella(f.totali![c.key] ?? null, c.formato)).join(";")] : []),
-  ];
-  const nome = r.nomeFile.replace(/\.xlsx$/, `_${f.nome.replace(/\s+/g, "-")}.csv`);
-  salva(new Blob(["﻿" + righe.join("\r\n")], { type: "text/csv;charset=utf-8" }), nome);
+function scaricaCsvCompleto(r: Risposta) {
+  const { nome, testo } = csvReport(r);
+  salva(new Blob([testo], { type: "text/csv;charset=utf-8" }), nome);
 }
 
 function salva(blob: Blob, nome: string) {
@@ -237,13 +192,23 @@ function Report({ r }: { r: Risposta }) {
           <h3 className="mt-0.5 text-[17px] font-semibold tracking-tight text-ink">{r.titolo}</h3>
           <p className="text-[12.5px] text-muted">{r.sottotitolo}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => scaricaExcel(r)}
-          className="flex shrink-0 items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm ring-1 ring-brand-dark transition hover:bg-brand-dark"
-        >
-          <IconDownload width={15} height={15} /> Scarica Excel
-        </button>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => scaricaExcel(r)}
+            className="flex items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm ring-1 ring-brand-dark transition hover:bg-brand-dark"
+          >
+            <IconDownload width={15} height={15} /> Scarica Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => scaricaCsvCompleto(r)}
+            title="Tutto il report in un unico CSV: intestazione, osservazioni e tutti i fogli con i totali"
+            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:border-ink/30"
+          >
+            <IconDoc width={15} height={15} /> Scarica CSV
+          </button>
+        </div>
       </div>
 
       {r.avviso && (
@@ -340,13 +305,7 @@ function Report({ r }: { r: Risposta }) {
                 ) : (
                   <span />
                 )}
-                <button
-                  type="button"
-                  onClick={() => scaricaCsv(r, f)}
-                  className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold text-slate transition hover:border-ink/30 hover:text-ink"
-                >
-                  <IconDoc width={13} height={13} /> CSV di questo foglio
-                </button>
+                <span className="text-[11.5px] text-muted2">Anteprima · il report completo è nell&apos;Excel e nel CSV</span>
               </div>
             </>
           )}
