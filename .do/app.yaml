@@ -7,7 +7,7 @@ region: fra # Francoforte, il più vicino all'Italia
 services:
   - name: web
     github:
-      repo: gestionalepianob2026/gestionale-PIANOB
+      repo: lorispanaroL57/gestionalePIANOB
       branch: master
       deploy_on_push: true # ogni push su master = nuovo deploy
     environment_slug: node-js
