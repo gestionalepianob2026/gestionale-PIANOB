@@ -379,10 +379,15 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
   const prod = new Map(prodotti.map((p) => [p.id, p]));
   const mov = new Map(movimenti.map((x) => [x.id, x]));
 
-  const linee: string[] = [];
+  // Il riepilogo è diviso in blocchi chiari e fa UNA domanda alla volta:
+  // con più domande insieme e pulsanti mescolati non si capiva a cosa
+  // rispondeva ogni tasto.
+  const fatte: string[] = [];
+  const nonFatte: string[] = [];
+  const nonCapite: string[] = [];
+  const attesa = msg.righe.filter((r) => r.stato === "IN_ATTESA");
   const tastiera: Tastiera = [];
   let applicate = 0;
-  let nAttesa = 0;
   for (const r of msg.righe) {
     const p = r.productId ? prod.get(r.productId) : undefined;
     const q = fmt(r.qta);
@@ -390,43 +395,61 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
     if (r.stato === "APPLICATA" && p) {
       applicate++;
       const x = r.movimentoId ? mov.get(r.movimentoId) : undefined;
-      const giacenza = x ? ` (${fmt(x.qtaPrima)} → ${fmt(x.qtaDopo)})` : "";
+      const giacenza = x ? ` <i>(${fmt(x.qtaPrima)} → ${fmt(x.qtaDopo)})</i>` : "";
       const allarme = x && x.qtaDopo <= 0 ? " 🔴 finito" : x && x.qtaDopo <= p.sogliaMin ? " ⚠️ sotto scorta" : "";
       const scarto = x && x.qtaPrima < r.qta ? " ❗in magazzino ce n'erano meno" : "";
-      linee.push(`✅ ${q} × ${escapeHtml(p.prodotto)}${giacenza}${allarme}${scarto}`);
+      fatte.push(`• ${q} × ${escapeHtml(p.prodotto)}${giacenza}${allarme}${scarto}`);
     } else if (r.stato === "ANNULLATA") {
-      linee.push(`↩️ <s>${q} × ${p ? escapeHtml(p.prodotto) : termine}</s> annullato`);
-    } else if (r.stato === "IN_ATTESA") {
-      const avviso = pulisciTermine(r.termine).multiplo
-        ? `
-   ⚠️ scarico ${q} pezzo/i: se il cartone/confezione ne contiene di più, correggi dal gestionale`
-        : "";
-      const cand = elencoCandidati(r.candidati).flatMap((c) => (prod.get(c) ? [prod.get(c)!] : []));
-      nAttesa++;
-      linee.push(`⏳ <b>${nAttesa}.</b> ${q} × «${termine}» — quale prodotto?${avviso}`);
-      cand.forEach((cp, k) =>
-        linee.push(`   ${k + 1}) ${escapeHtml(cp.prodotto)} <i>(in magazzino ${fmt(cp.quantita)})</i>`),
-      );
-      // un pulsante per proposta, numerato come nel testo (i nomi lunghi si troncano)
-      cand.forEach((cp, k) =>
-        tastiera.push([{ text: `${nAttesa}.${k + 1}  ${cp.prodotto}`.slice(0, 48), callback_data: `r:${r.id}:${cp.id}` }]),
-      );
-      tastiera.push([{ text: `${nAttesa}  ✖ salta «${r.termine}»`.slice(0, 48), callback_data: `x:${r.id}` }]);
+      fatte.push(`• <s>${q} × ${p ? escapeHtml(p.prodotto) : termine}</s> annullato`);
     } else if (r.stato === "NON_CAPITA") {
-      linee.push(`❓ Non ho capito «${termine}»: riscrivilo con quantità e prodotto (es. <code>2 coca zero</code>)`);
+      nonCapite.push(`• «${termine}»`);
     } else if (r.stato === "TROPPE") {
-      linee.push(`⚠️ Messaggio troppo lungo: ${termine} non lette. Mandatele in un messaggio a parte.`);
-    } else {
-      linee.push(`⏭ ${q} × «${termine}» — non scaricato${r.candidati ? " (saltato)" : " — non c'è in magazzino (se esiste, aggiungilo dal gestionale)"}`);
+      nonCapite.push(`• ${termine}: messaggio troppo lungo, mandatele a parte`);
+    } else if (r.stato !== "IN_ATTESA") {
+      nonFatte.push(
+        `• ${q} × «${termine}» — ${r.candidati ? "saltato" : "non c'è in magazzino (se esiste, aggiungilo dal gestionale)"}`,
+      );
     }
   }
+
+  const blocchi: string[] = [];
+  if (fatte.length) blocchi.push(`${msg.annullato ? "↩️ <b>Annullato</b>" : "✅ <b>Scaricato</b>"}\n${fatte.join("\n")}`);
+
+  const r = attesa[0];
+  if (r && !msg.annullato) {
+    const cand = elencoCandidati(r.candidati).flatMap((c) => (prod.get(c) ? [prod.get(c)!] : []));
+    const q = fmt(r.qta);
+    const conf = pulisciTermine(r.termine).multiplo
+      ? `\n⚠️ Hai scritto una confezione: scarico ${q} pezzo/i. Se sono di più, correggi dal gestionale.`
+      : "";
+    const quale = cand.length === 1 ? "È questo articolo?" : "Quale di questi articoli è?";
+    blocchi.push(
+      `❓ <b>Domanda${attesa.length > 1 ? ` 1 di ${attesa.length}` : ""}</b>\n` +
+        `Hai scritto <b>«${escapeHtml(r.termine)}»</b> (${q}). ${quale}\n` +
+        cand.map((cp) => `• ${escapeHtml(cp.prodotto)} <i>— in magazzino ${fmt(cp.quantita)}</i>`).join("\n") +
+        conf +
+        `\n<i>Tocca il prodotto giusto: ne scarico ${q} e la prossima volta lo riconosco da solo.</i>`,
+    );
+    for (const cp of cand)
+      tastiera.push([{ text: `✅ ${cp.prodotto}`.slice(0, 64), callback_data: `r:${r.id}:${cp.id}` }]);
+    tastiera.push([{ text: `✖ Nessuno di questi: non scaricare «${r.termine}»`.slice(0, 64), callback_data: `x:${r.id}` }]);
+    if (attesa.length > 1)
+      blocchi.push(`<i>Dopo ti chiedo: ${attesa.slice(1).map((x) => `«${escapeHtml(x.termine)}»`).join(", ")}</i>`);
+  }
+  if (nonFatte.length) blocchi.push(`⏭ <b>Non scaricato</b>\n${nonFatte.join("\n")}`);
+  if (nonCapite.length)
+    blocchi.push(
+      `🤔 <b>Non ho capito</b>\n${nonCapite.join("\n")}\nRiscrivili con quantità e prodotto, es. <code>2 coca zero</code>`,
+    );
 
   const titolo = msg.annullato
     ? `↩️ <b>Scarico di ${escapeHtml(msg.mittente ?? "")} ANNULLATO</b>`
     : `📦 <b>Scarico di ${escapeHtml(msg.mittente ?? "")}</b>`;
   if (!msg.annullato && applicate > 0)
-    tastiera.push([{ text: "↩️ Annulla scarico", callback_data: `u:${msg.id}` }]);
-  return { testo: `${titolo}\n${linee.join("\n")}`, tastiera };
+    tastiera.push([{ text: "↩️ Annulla tutto lo scarico", callback_data: `u:${msg.id}` }]);
+  let testo = `${titolo}\n\n${blocchi.join("\n\n")}`;
+  if (testo.length > 3900) testo = testo.slice(0, 3890) + "…";
+  return { testo, tastiera };
 }
 
 // --- pulsanti ----------------------------------------------------------------
