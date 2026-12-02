@@ -5,6 +5,7 @@ turno, statistiche utili alla gestione e **lettura automatica delle bolle**
 (foto anche scritte a mano, PDF, Excel/CSV, fattura elettronica XML).
 
 Next.js 16 · React 19 · Tailwind v4 · Prisma 6 + **Postgres** · API Claude.
+In produzione: **https://gestionale.pianobextra.com** (DigitalOcean).
 
 ---
 
@@ -75,6 +76,9 @@ solo sui termini che alias e abbinamento locale non riconoscono.
 
 ## Bot Telegram: scarico consumi dal gruppo
 
+Nel gruppo si possono anche mandare **foto o PDF delle bolle**: il bot le legge
+e propone il carico (un tocco se tutto è certo, altrimenti link alla pagina Scansiona).
+
 I ragazzi scrivono nel gruppo Telegram cosa hanno consumato (`12 san pell`,
 `3 aperol`, `coca zero x6`, anche più voci su una riga separate da virgola) e
 il magazzino si scarica da solo. Il bot risponde col riepilogo
@@ -93,20 +97,44 @@ il magazzino si scarica da solo. Il bot risponde col riepilogo
    (altrimenti in un gruppo il bot non vede i messaggi normali), poi aggiungi il bot al gruppo.
 2. Variabili sul server: `TELEGRAM_BOT_TOKEN` (da BotFather), `TELEGRAM_WEBHOOK_SECRET`
    (stringa casuale 16+ caratteri), `TELEGRAM_SETUP_CODE` (parola d'ordine a tua scelta).
-   Poi `npx prisma db push` (nuove tabelle; lo fa già il build su Render).
-3. Collega il bot al sito: `npm run telegram:webhook -- https://tuo-sito.onrender.com`
+   Poi `npx prisma db push` (nuove tabelle; in produzione va lanciato a mano, vedi Pubblicazione).
+3. Collega il bot al sito: `npm run telegram:webhook -- https://gestionale-piano-b-hftyq.ondigitalocean.app`
    (`--stato` per controllare, `--rimuovi` per scollegare).
 4. Nel gruppo scrivi `/attiva LA_TUA_PAROLA`. Da quel momento il gruppo è autorizzato;
    gli altri gruppi/persone vengono ignorati. `/disattiva` lo toglie, `/aiuto` mostra le istruzioni.
 
 ---
 
-## Pubblicazione (Render + Postgres)
+## Pubblicazione (DigitalOcean)
 
-`render.yaml` descrive il servizio. Variabili: `DATABASE_URL` (Postgres),
-`AUTH_SECRET` (generata da Render), `ANTHROPIC_API_KEY`. In produzione
-`AUTH_SECRET` deve essere lunga (24+ caratteri) e non di esempio, altrimenti
-l'app si rifiuta di avviarsi. `/api/ping` serve per il keep-alive.
+Online su **https://gestionale.pianobextra.com** (indirizzo tecnico
+`https://gestionale-piano-b-hftyq.ondigitalocean.app`), dal 2 dicembre 2026.
+
+- **Sito**: DigitalOcean App Platform, account gestionalepianob2026@gmail.com,
+  regione Francoforte, piano `apps-s-1vcpu-0.5gb`. Configurazione in
+  `.do/app.yaml` (i valori segreti si mettono solo nel pannello DO o nella spec
+  locale, mai nel repository).
+- **Codice**: DO legge dal repository GitHub **lorispanaroL57/gestionalePIANOB**
+  (remote git `personale`) e ripubblica da solo a ogni push su `master`.
+  Pushare su entrambi i remote: `git push origin master && git push personale master`.
+- **Database**: DigitalOcean Managed PostgreSQL 18 `pianob-db` (Francoforte,
+  backup giornalieri automatici), database `pianob`. Il firewall accetta **solo
+  l'app**: per lanciare script dal PC aggiungi prima il tuo IP
+  (`doctl databases firewalls append <id-cluster> --rule ip_addr:<ip>`).
+  La build **non** esegue `prisma db push`: dopo una modifica allo schema
+  lancialo a mano contro il database (con l'IP autorizzato).
+  Neon (database precedente) è rimasto come copia ferma al 2/12/2026.
+- **Dominio**: su Aruba, record CNAME `gestionale` → `gestionale-piano-b-hftyq.ondigitalocean.app`;
+  HTTPS automatico di DigitalOcean. Il resto di `pianobextra.com` e la posta restano su Aruba.
+- **AI**: API Claude (`AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`).
+- **Telegram**: webhook su `https://gestionale-piano-b-hftyq.ondigitalocean.app/api/telegram/webhook`.
+- Variabili: `DATABASE_URL`, `AUTH_SECRET` (24+ caratteri, altrimenti l'app non
+  si avvia), `ANTHROPIC_API_KEY`, `AI_PROVIDER`, `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_SETUP_CODE`, `PUBLIC_URL`. Health check `/api/ping`.
+- Comandi `doctl`: usare il token del nuovo account (`DO_ACCESS_TOKEN` in
+  `.env.digitalocean`, non nel repository) con `DIGITALOCEAN_ACCESS_TOKEN=...`.
+
+Render (`render.yaml`) era la pubblicazione precedente: da spegnere.
 
 ---
 
