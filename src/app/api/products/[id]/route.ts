@@ -18,6 +18,65 @@ function strField(v: unknown, max: number): string | null | undefined {
   return s ? s : null;
 }
 
+// Dettaglio per la scheda articolo: ultimi movimenti, soprannomi del bot e
+// qualche numero di sintesi (consumo 30 giorni, ultimo carico).
+export async function GET(
+  _request: Request,
+  ctx: { params: Promise<{ id: string }> },
+) {
+  const user = await getSession();
+  if (!user) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
+  const { id } = await ctx.params;
+
+  const product = await prisma.product.findUnique({
+    where: { id },
+    select: { id: true, createdAt: true, updatedAt: true },
+  });
+  if (!product) return NextResponse.json({ error: "Articolo non trovato" }, { status: 404 });
+
+  const da30 = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+  const [movimenti, totaleMovimenti, alias, recenti, ultimoCarico] = await Promise.all([
+    prisma.movimento.findMany({
+      where: { productId: id },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+      select: {
+        id: true, tipo: true, quantita: true, qtaPrima: true, qtaDopo: true, note: true, createdAt: true,
+        user: { select: { name: true } },
+      },
+    }),
+    prisma.movimento.count({ where: { productId: id } }),
+    prisma.alias.findMany({ where: { productId: id }, orderBy: { usi: "desc" }, select: { termine: true, usi: true } }),
+    prisma.movimento.findMany({
+      where: { productId: id, createdAt: { gte: da30 } },
+      select: { tipo: true, quantita: true, qtaPrima: true, qtaDopo: true },
+    }),
+    prisma.movimento.findFirst({
+      where: { productId: id, tipo: "CARICO" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, quantita: true, note: true },
+    }),
+  ]);
+
+  // come nelle statistiche: consumo = quanto è uscito (scarichi + rettifiche in meno)
+  const consumo30 = recenti.reduce(
+    (s, m) => s + (m.tipo === "SCARICO" ? m.quantita : m.tipo === "RETTIFICA" ? Math.max(0, m.qtaPrima - m.qtaDopo) : 0),
+    0,
+  );
+  const caricato30 = recenti.reduce((s, m) => s + (m.tipo === "CARICO" ? m.quantita : 0), 0);
+
+  return NextResponse.json({
+    creato: product.createdAt,
+    aggiornato: product.updatedAt,
+    movimenti: movimenti.map((m) => ({ ...m, utente: m.user?.name ?? null, user: undefined })),
+    totaleMovimenti,
+    alias,
+    consumo30: Math.round(consumo30 * 1000) / 1000,
+    caricato30: Math.round(caricato30 * 1000) / 1000,
+    ultimoCarico,
+  });
+}
+
 export async function PATCH(
   request: Request,
   ctx: { params: Promise<{ id: string }> },

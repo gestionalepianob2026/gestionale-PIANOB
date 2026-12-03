@@ -24,7 +24,11 @@ import {
 } from "@/components/icons";
 import { PageHeader, ui } from "@/components/ui";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
-import { ProductDrawer } from "./product-drawer";
+import { ProductDrawer, type Suggerimenti } from "./product-drawer";
+import { ORDINE_CATEGORIE } from "@/lib/categorie";
+
+// Unità di misura sempre proposte, oltre a quelle già usate negli articoli.
+const UNITA_BASE = ["pz", "bt", "kg", "g", "L", "cl", "ml", "conf.", "ct", "busta", "lattina", "fusto"];
 import { TabellaSchermoIntero } from "./tabella-schermo-intero";
 
 const PAGE = 200; // quanti articoli mostrare per volta
@@ -97,6 +101,28 @@ export function InventarioClient({
   );
 
   const selected = products.find((p) => p.id === selectedId) ?? null;
+
+  // Valori già presenti nel gestionale, per i menu a tendina della scheda articolo.
+  const suggerimenti = useMemo<Suggerimenti>(() => {
+    const ordina = (xs: Iterable<string>) => Array.from(new Set(xs)).sort((a, b) => a.localeCompare(b, "it"));
+    const tipologie: Record<string, Set<string>> = {};
+    const fornitori = new Set<string>();
+    const unita = new Map<string, string>(); // chiave minuscola → grafia
+    for (const u of UNITA_BASE) unita.set(u.toLowerCase(), u);
+    for (const p of products) {
+      if (p.tipologia) (tipologie[p.categoria] ??= new Set()).add(p.tipologia);
+      if (p.fornitore) fornitori.add(p.fornitore);
+      const u = p.unita?.trim();
+      if (u && !unita.has(u.toLowerCase())) unita.set(u.toLowerCase(), u);
+    }
+    const altre = ordina(products.map((p) => p.categoria)).filter((c) => !ORDINE_CATEGORIE.includes(c));
+    return {
+      categorie: [...ORDINE_CATEGORIE, ...altre],
+      tipologie: Object.fromEntries(Object.entries(tipologie).map(([k, v]) => [k, ordina(v)])),
+      fornitori: ordina(fornitori),
+      unita: Array.from(unita.values()),
+    };
+  }, [products]);
 
   function onUpdated(updated: ProductDTO) {
     setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -292,6 +318,7 @@ export function InventarioClient({
         <ProductDrawer
           key={selected.id}
           product={selected}
+          suggerimenti={suggerimenti}
           onClose={() => setSelectedId(null)}
           onUpdated={onUpdated}
           onDeleted={onDeleted}
