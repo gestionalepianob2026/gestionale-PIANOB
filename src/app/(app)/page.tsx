@@ -130,7 +130,7 @@ export default async function DashboardPage() {
           </div>
         </Link>
         <TileLink href="/inventario" icon={<IconBox width={20} height={20} />} title="Inventario" />
-        <TileLink href="/statistiche" icon={<IconChart width={20} height={20} />} title="Statistiche" />
+        <TileLink href="/statistiche" icon={<IconChart width={20} height={20} />} title="Controllo gestione" />
       </div>
 
       {/* Numeri essenziali */}

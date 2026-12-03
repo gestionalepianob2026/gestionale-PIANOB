@@ -86,7 +86,7 @@ export default async function StatistichePage({
       {/* Intestazione + periodo */}
       <PageHeader
         icona={<IconChart width={20} height={20} />}
-        occhiello="Statistiche"
+        occhiello="Controllo gestione"
         titolo={<span className="whitespace-normal">Come sta andando il locale</span>}
         sottotitolo={
           <>

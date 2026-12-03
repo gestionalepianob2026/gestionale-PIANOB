@@ -21,7 +21,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: IconDashboard, exact: true },
   { href: "/inventario", label: "Inventario", icon: IconBox },
   { href: "/giacenza", label: "Consumi", icon: IconClipboard },
-  { href: "/statistiche", label: "Statistiche", icon: IconChart },
+  { href: "/statistiche", label: "Controllo gestione", icon: IconChart },
   { href: "/aggiungi", label: "Aggiungi", icon: IconPlus },
   { href: "/scansiona", label: "Scansiona bolla", icon: IconScan },
 ];
