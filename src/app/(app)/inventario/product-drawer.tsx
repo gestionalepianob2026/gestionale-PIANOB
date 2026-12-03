@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fmtEur,
   fmtNum,
@@ -92,11 +92,21 @@ export function ProductDrawer({
   }, [product.id]);
 
   // Esc chiude la scheda
+  const chiudi = useRef(onClose);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    chiudi.current = onClose;
+  });
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && chiudi.current();
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+    // blocca lo scorrimento della pagina sotto: niente scatti con la tabella lunga
+    const prima = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", k);
+      document.body.style.overflow = prima;
+    };
+  }, []);
 
   const low = isLow(form);
   const dirty = JSON.stringify(form) !== JSON.stringify(product);
@@ -158,8 +168,8 @@ export function ProductDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto bg-line2/40 shadow-2xl sm:border-l sm:border-line">
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto overscroll-contain bg-[#f4f5f7] shadow-2xl sm:border-l sm:border-line">
         {/* Testata */}
         <div className="sticky top-0 z-10 bg-white">
           <div className={`flex items-start justify-between gap-3 px-5 py-4 sm:px-7 ${ui.testata}`}>
@@ -216,10 +226,9 @@ export function ProductDrawer({
                 </span>
               )}
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {[-12, -6, -1].map((d) => (
-                <BtnQta key={d} onClick={() => bumpQty(d)}>{d}</BtnQta>
-              ))}
+            <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+            <div className="flex items-center gap-2">
+              <BtnQta onClick={() => bumpQty(-1)}>−1</BtnQta>
               <div className="flex items-baseline gap-2 px-1">
                 <input
                   type="number"
@@ -232,9 +241,18 @@ export function ProductDrawer({
                 />
                 <span className="text-[14px] font-medium text-muted2">{unita}</span>
               </div>
-              {[1, 6, 12].map((d) => (
-                <BtnQta key={d} onClick={() => bumpQty(d)}>+{d}</BtnQta>
-              ))}
+              <BtnQta onClick={() => bumpQty(1)}>+1</BtnQta>
+            </div>
+              <div className="w-44">
+                <Field label="Unità di misura">
+                  <ComboBox
+                    value={form.unita ?? ""}
+                    onChange={(v) => set("unita", v || null)}
+                    opzioni={suggerimenti.unita}
+                    placeholder="pz"
+                  />
+                </Field>
+              </div>
             </div>
           </section>
 
@@ -282,24 +300,14 @@ export function ProductDrawer({
                   placeholder="Scrivi o scegli"
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Unità di misura">
-                  <ComboBox
-                    value={form.unita ?? ""}
-                    onChange={(v) => set("unita", v || null)}
-                    opzioni={suggerimenti.unita}
-                    placeholder="pz"
-                  />
-                </Field>
-                <Field label="Zona / regione">
-                  <input
-                    value={form.zona ?? ""}
-                    onChange={(e) => set("zona", e.target.value || null)}
-                    className={inputCls}
-                    placeholder="Sicilia…"
-                  />
-                </Field>
-              </div>
+              <Field label="Zona / regione">
+                <input
+                  value={form.zona ?? ""}
+                  onChange={(e) => set("zona", e.target.value || null)}
+                  className={inputCls}
+                  placeholder="Sicilia…"
+                />
+              </Field>
             </section>
 
             {/* Prezzi e scorte */}
@@ -465,8 +473,9 @@ export function ProductDrawer({
 const inputCls = `${ui.input} px-3 text-[14px]`;
 
 /**
- * Campo di testo con menu a tendina: si può scrivere liberamente oppure
- * scegliere uno dei valori già usati nel gestionale (filtrati mentre si scrive).
+ * Campo di testo con menu a tendina: si scrive liberamente oppure si tocca la
+ * freccia e si sceglie uno dei valori già usati nel gestionale. Il menu è quello
+ * nativo del browser: si apre sempre sopra a tutto, anche sul telefono.
  */
 function ComboBox({
   value,
@@ -479,63 +488,28 @@ function ComboBox({
   opzioni: string[];
   placeholder?: string;
 }) {
-  const [aperto, setAperto] = useState(false);
-  const [filtra, setFiltra] = useState(false);
-  const q = value.trim().toLowerCase();
-  const visibili = (filtra && q ? opzioni.filter((o) => o.toLowerCase().includes(q)) : opzioni).slice(0, 80);
-
   return (
     <div className="relative">
       <input
         value={value}
         placeholder={placeholder}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setFiltra(true);
-          setAperto(true);
-        }}
-        onFocus={() => {
-          setFiltra(false);
-          setAperto(true);
-        }}
-        onBlur={() => setTimeout(() => setAperto(false), 150)}
-        onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setAperto(false))}
-        className={`${inputCls} pr-9`}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} pr-11`}
       />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Mostra le opzioni"
-        onMouseDown={(e) => {
-          e.preventDefault();
-          setFiltra(false);
-          setAperto((a) => !a);
-        }}
-        className="absolute inset-y-0 right-0 grid w-9 place-items-center text-muted2 hover:text-ink"
+      <span className="pointer-events-none absolute inset-y-1 right-1 grid w-9 place-items-center rounded-lg bg-line2 text-ink">
+        <IconChevron width={16} height={16} className="rotate-90" />
+      </span>
+      <select
+        aria-label="Scegli dall'elenco"
+        value=""
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        className="absolute inset-y-0 right-0 w-11 cursor-pointer opacity-0"
       >
-        <IconChevron width={16} height={16} className={`transition ${aperto ? "-rotate-90" : "rotate-90"}`} />
-      </button>
-      {aperto && visibili.length > 0 && (
-        <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-lg">
-          {visibili.map((o) => (
-            <li key={o}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onChange(o);
-                  setAperto(false);
-                }}
-                className={`block w-full px-3 py-2 text-left text-[13.5px] hover:bg-brand/30 ${
-                  o === value ? "font-semibold" : ""
-                }`}
-              >
-                {o}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        <option value="">Scegli…</option>
+        {opzioni.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
     </div>
   );
 }
