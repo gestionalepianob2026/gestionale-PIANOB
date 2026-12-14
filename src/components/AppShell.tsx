@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import {
   IconDashboard,
@@ -13,11 +13,26 @@ import {
   IconClipboard,
   IconLogout,
   IconSettings,
+  IconSearch,
+  IconBell,
+  IconMenu,
+  IconHome,
+  IconUser,
+  IconChevron,
 } from "@/components/icons";
+import { ui } from "@/components/ui";
 import { ProfileModal } from "@/components/ProfileModal";
 import type { SessionUser } from "@/lib/auth";
 
-const NAV = [
+type Voce = {
+  href: string;
+  label: string;
+  icon: (p: React.SVGProps<SVGSVGElement>) => React.ReactElement;
+  exact?: boolean;
+  badge?: boolean;
+};
+
+const VOCI: Voce[] = [
   { href: "/", label: "Dashboard", icon: IconDashboard, exact: true },
   { href: "/inventario", label: "Inventario", icon: IconBox },
   { href: "/giacenza", label: "Consumi", icon: IconClipboard },
@@ -26,12 +41,28 @@ const NAV = [
   { href: "/scansiona", label: "Scansiona bolla", icon: IconScan },
 ];
 
-const MOBILE = [
-  { href: "/", label: "Home", icon: IconDashboard, exact: true },
-  { href: "/inventario", label: "Inventario", icon: IconBox },
+// Larghezza del contenuto pagina per pagina, come nel progetto grafico.
+const LARGHEZZE: Record<string, string> = {
+  "/": "max-w-[1080px]",
+  "/inventario": "max-w-[1600px]",
+  "/giacenza": "max-w-[1360px]",
+  "/statistiche": "max-w-[1360px]",
+  "/aggiungi": "max-w-[1080px]",
+  "/scansiona": "max-w-[980px]",
+  "/impostazioni": "max-w-[1100px]",
+};
+
+const MOBILE: Voce[] = [
+  { href: "/", label: "Home", icon: IconHome, exact: true },
+  { href: "/inventario", label: "Inventario", icon: IconBox, badge: true },
   { href: "/giacenza", label: "Consumi", icon: IconClipboard },
-  { href: "/scansiona", label: "Scansiona", icon: IconScan },
-  { href: "/aggiungi", label: "Aggiungi", icon: IconPlus },
+  { href: "/statistiche", label: "Gestione", icon: IconChart },
+];
+
+const AZIONI_RAPIDE = [
+  { href: "/scansiona", label: "Scansiona bolla", sotto: "Foto, PDF o Excel", icon: IconScan },
+  { href: "/giacenza", label: "Registra consumi", sotto: "Scarica i prodotti usati", icon: IconClipboard },
+  { href: "/aggiungi", label: "Aggiungi articolo", sotto: "Inserimento manuale", icon: IconPlus },
 ];
 
 function initials(name: string) {
@@ -44,21 +75,57 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+function fmtBadge(n: number) {
+  return n > 99 ? "99+" : String(n);
+}
+
 export function AppShell({
   user,
+  sottoScorta = 0,
   children,
 }: {
   user: SessionUser;
+  sottoScorta?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [foglio, setFoglio] = useState<null | "azioni" | "altro">(null);
   const [me, setMe] = useState<SessionUser>(user);
+  const [cercaAperta, setCercaAperta] = useState(false);
+  const [menuProfilo, setMenuProfilo] = useState(false);
+  const cercaRef = useRef<HTMLInputElement>(null);
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+
+  // chiude fogli, ricerca e menu quando si cambia pagina
+  const [ultimaPagina, setUltimaPagina] = useState(pathname);
+  if (ultimaPagina !== pathname) {
+    setUltimaPagina(pathname);
+    setFoglio(null);
+    setCercaAperta(false);
+    setMenuProfilo(false);
+  }
+
+  // "/" apre la ricerca, Esc chiude ricerca e menu
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setCercaAperta(false);
+        setMenuProfilo(false);
+        return;
+      }
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "/" || !t || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable) return;
+      e.preventDefault();
+      setCercaAperta(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function logout() {
     setLoggingOut(true);
@@ -67,120 +134,152 @@ export function AppShell({
     router.refresh();
   }
 
+  const icCls = "relative grid size-9 shrink-0 place-items-center rounded-full text-slate transition hover:bg-black/5 hover:text-ink";
+  const avatarCls =
+    "grid shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73] font-semibold text-white";
+  const larghezza = LARGHEZZE["/" + (pathname.split("/")[1] ?? "")] ?? "max-w-[1080px]";
+
   return (
-    <div className="min-h-screen bg-[#f5f6f8] text-ink">
-      {/* Sidebar desktop */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white px-4 py-5 lg:flex">
-        <div className="-mx-4 -mt-5 border-b border-line bg-gradient-to-r from-brand/40 via-brand/10 to-white px-6 pb-4 pt-5">
-          <Logo size={46} />
-        </div>
+    <div className="min-h-screen bg-fondo text-ink">
+      {/* ───────── Barra in alto ───────── */}
+      <header className="sticky top-0 z-30 border-b border-black/8 bg-[rgba(251,251,253,.8)] backdrop-blur-xl backdrop-saturate-[1.8]">
+        <div className="mx-auto flex min-h-[56px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:min-h-[60px]">
+          <Link href="/" aria-label="PIANO.B, vai alla Dashboard">
+            <Logo size={24} />
+          </Link>
 
-        <p className="mt-7 px-3 text-[11px] font-semibold tracking-wide text-muted2">
-          MAGAZZINO
-        </p>
-        <nav className="mt-2 flex flex-col gap-1">
-          {NAV.map((item) => {
-            const active = isActive(item.href, item.exact);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? "bg-ink text-brand shadow-sm"
-                    : "text-slate hover:bg-brand/20 hover:text-ink"
-                }`}
-              >
-                <Icon width={19} height={19} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+          <nav aria-label="Magazzino" className="hidden gap-0.5 rounded-full bg-velo p-[3px] lg:flex">
+            {VOCI.map((item) => {
+              const active = isActive(item.href, item.exact);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-9 items-center gap-[7px] whitespace-nowrap rounded-full px-3 text-[14px] transition xl:px-3.5 ${
+                    active ? "bg-white font-semibold text-ink shadow-seg" : "font-medium text-slate hover:text-ink"
+                  }`}
+                >
+                  <Icon width={16} height={16} className="hidden shrink-0 text-accent xl:block" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        {me.role === "ADMIN" && (
-          <>
-            <p className="mt-6 px-3 text-[11px] font-semibold tracking-wide text-muted2">
-              AMMINISTRAZIONE
-            </p>
-            <nav className="mt-2 flex flex-col gap-1">
+          <div className="flex items-center gap-1 lg:gap-1.5">
+            <button type="button" aria-label="Cerca" title="Cerca (tasto /)" onClick={() => setCercaAperta((v) => !v)} className={icCls}>
+              <IconSearch width={18} height={18} />
+            </button>
+            <Link
+              href="/inventario?low=1"
+              aria-label={`Sotto scorta: ${sottoScorta} articoli`}
+              title={`Sotto scorta: ${sottoScorta} articoli`}
+              className={icCls}
+            >
+              <IconBell width={18} height={18} />
+              {sottoScorta > 0 && <span className="absolute right-2 top-2 size-[7px] rounded-full bg-danger-dot ring-2 ring-[#fbfbfd]" />}
+            </Link>
+            {me.role === "ADMIN" && (
               <Link
                 href="/impostazioni"
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                  isActive("/impostazioni") ? "bg-ink text-brand shadow-sm" : "text-slate hover:bg-brand/20 hover:text-ink"
-                }`}
+                aria-label="Impostazioni"
+                title="Impostazioni"
+                className={`${icCls} !hidden lg:!grid ${isActive("/impostazioni") ? "bg-black/8 !text-ink" : ""}`}
               >
-                <IconSettings width={19} height={19} />
-                Impostazioni
+                <IconSettings width={18} height={18} />
               </Link>
-            </nav>
-          </>
+            )}
+            <div className="relative ml-1 hidden lg:block">
+              <button
+                type="button"
+                aria-label="Il mio profilo"
+                aria-expanded={menuProfilo}
+                title={`${me.name} · ${me.role === "ADMIN" ? "Admin" : "Crew"}`}
+                onClick={() => setMenuProfilo((v) => !v)}
+                className={`${avatarCls} size-[34px] text-[13px]`}
+              >
+                {initials(me.name).slice(0, 1)}
+              </button>
+              {menuProfilo && (
+                <>
+                  <div className="fixed inset-0" onClick={() => setMenuProfilo(false)} />
+                  <div className="absolute right-0 top-[44px] w-64 overflow-hidden rounded-[14px] bg-white shadow-[0_0_0_.5px_rgba(0,0,0,.08),0_12px_40px_rgba(0,0,0,.16)]">
+                    <div className="px-4 py-3">
+                      <p className="truncate text-[15px] font-semibold">{me.name}</p>
+                      <p className="text-[13px] text-muted">{me.role === "ADMIN" ? "Amministratore" : "Crew"}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuProfilo(false);
+                        setProfileOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 border-t border-line2 px-4 py-3 text-left text-[14px] transition hover:bg-fondo"
+                    >
+                      <IconUser width={17} height={17} className="text-accent" /> Modifica profilo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={logout}
+                      disabled={loggingOut}
+                      className="flex w-full items-center gap-2.5 border-t border-line2 px-4 py-3 text-left text-[14px] text-danger transition hover:bg-fondo"
+                    >
+                      <IconLogout width={17} height={17} /> Esci
+                    </button>
+                    <p className="border-t border-line2 px-4 py-2 text-[11px] text-muted2">
+                      powered by <span className="font-semibold">GAM Solution</span>
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {cercaAperta && (
+          <form
+            action="/inventario"
+            method="get"
+            className="mx-auto flex max-w-[680px] items-center gap-2 px-4 pb-3 sm:px-6"
+          >
+            <label className="relative flex-1">
+              <span className="sr-only">Cerca in magazzino</span>
+              <IconSearch width={16} height={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted2" />
+              <input
+                ref={cercaRef}
+                autoFocus
+                name="q"
+                type="search"
+                autoComplete="off"
+                placeholder="Cerca prodotti, fornitori, zone…"
+                className={ui.cerca}
+              />
+            </label>
+            <button type="button" onClick={() => setCercaAperta(false)} className="min-h-11 px-2 text-[15px] text-accent">
+              Annulla
+            </button>
+          </form>
         )}
-
-        <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-gradient-to-r from-brand/25 to-white p-3">
-          <button
-            onClick={() => setProfileOpen(true)}
-            title="Modifica profilo"
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition hover:opacity-80"
-          >
-            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-[13px] font-bold text-brand">
-              {initials(me.name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold">{me.name}</p>
-              <p className="text-[11px] font-medium text-muted2">{me.role}</p>
-            </div>
-          </button>
-          <button
-            onClick={logout}
-            disabled={loggingOut}
-            title="Esci"
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-line2 hover:text-danger"
-          >
-            <IconLogout width={18} height={18} />
-          </button>
-        </div>
-      </aside>
-
-      {/* Header mobile */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-gradient-to-r from-brand/30 via-white/95 to-white/95 px-4 py-3 backdrop-blur lg:hidden">
-        <Logo size={36} />
-        <div className="flex items-center gap-2">
-          {me.role === "ADMIN" && (
-            <Link
-              href="/impostazioni"
-              title="Impostazioni"
-              className="grid size-8 place-items-center rounded-full text-muted transition hover:bg-line2 hover:text-ink"
-            >
-              <IconSettings width={19} height={19} />
-            </Link>
-          )}
-          <button
-            onClick={() => setProfileOpen(true)}
-            title="Modifica profilo"
-            className="grid size-8 place-items-center rounded-lg bg-ink text-[12px] font-bold text-brand"
-          >
-            {initials(me.name)}
-          </button>
-        </div>
       </header>
 
-      {/* Contenuto */}
-      <main className="lg:pl-64">
-        <div
-          className={`mx-auto px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8 ${
-            pathname.startsWith("/inventario")
-              ? "max-w-[1800px] lg:px-5"
-              : "max-w-6xl lg:px-10"
-          }`}
-        >
-          {children}
-        </div>
-      </main>
+      {/* ───────── Contenuto ───────── */}
+      <main className={`mx-auto px-4 pb-36 pt-6 sm:px-6 lg:pb-14 lg:pt-9 ${larghezza}`}>{children}</main>
 
-      {/* Bottom nav mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 backdrop-blur lg:hidden">
+      {/* ───────── Pulsante "+" mobile ───────── */}
+      <button
+        onClick={() => setFoglio(foglio === "azioni" ? null : "azioni")}
+        aria-label="Nuova operazione"
+        className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(0,113,227,.35)] transition lg:hidden ${
+          foglio === "azioni" ? "rotate-45" : ""
+        }`}
+      >
+        <IconPlus width={24} height={24} />
+      </button>
+
+      {/* ───────── Barra in basso mobile ───────── */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-black/8 bg-[rgba(251,251,253,.9)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         {MOBILE.map((item) => {
           const active = isActive(item.href, item.exact);
           const Icon = item.icon;
@@ -188,28 +287,102 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium ${
-                active ? "text-ink" : "text-muted2"
+              className={`relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[10.5px] ${
+                active ? "font-semibold text-accent" : "font-medium text-muted2"
               }`}
             >
-              <span className={`grid h-7 w-10 place-items-center rounded-lg transition ${active ? "bg-ink text-brand" : ""}`}>
-                <Icon width={19} height={19} />
-              </span>
+              <Icon width={21} height={21} strokeWidth={active ? 2.2 : 1.8} />
               {item.label}
+              {item.badge && sottoScorta > 0 && (
+                <span className="absolute left-1/2 top-1 ml-1.5 rounded-full bg-danger-dot px-1 text-[9.5px] font-bold leading-[15px] text-white">
+                  {fmtBadge(sottoScorta)}
+                </span>
+              )}
             </Link>
           );
         })}
         <button
-          onClick={logout}
-          disabled={loggingOut}
-          className="flex flex-col items-center gap-1 py-2 text-[10px] font-medium text-muted2"
+          onClick={() => setFoglio(foglio === "altro" ? null : "altro")}
+          className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[10.5px] ${
+            foglio === "altro" ? "font-semibold text-accent" : "font-medium text-muted2"
+          }`}
         >
-          <span className="grid h-7 w-10 place-items-center">
-            <IconLogout width={19} height={19} />
-          </span>
-          Esci
+          <IconMenu width={21} height={21} />
+          Altro
         </button>
       </nav>
+
+      {/* ───────── Fogli mobili (azioni rapide / altro) ───────── */}
+      {foglio && (
+        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setFoglio(null)}>
+          <div className="absolute inset-0 bg-black/20" />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-x-3 bottom-[calc(140px+env(safe-area-inset-bottom))] overflow-hidden rounded-[18px] bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]"
+          >
+            {foglio === "azioni" ? (
+              <>
+                <p className="px-4 pb-2 pt-3.5 text-[12px] font-medium text-muted2">Nuova operazione</p>
+                {AZIONI_RAPIDE.map((a) => (
+                  <Link key={a.href} href={a.href} className="flex items-center gap-3 border-t border-line2 px-4 py-3">
+                    <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent">
+                      <a.icon width={18} height={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold">{a.label}</span>
+                      <span className="block text-[12px] text-muted">{a.sotto}</span>
+                    </span>
+                    <IconChevron width={16} height={16} className="text-muted2" />
+                  </Link>
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-3 px-4 py-3.5">
+                  <span className={`${avatarCls} size-10 text-[14px]`}>
+                    {initials(me.name).slice(0, 1)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold">{me.name}</span>
+                    <span className="block text-[13px] text-muted">{me.role === "ADMIN" ? "Amministratore" : "Crew"}</span>
+                  </span>
+                </div>
+                {[
+                  { href: "/scansiona", label: "Scansiona bolla", icon: IconScan },
+                  { href: "/aggiungi", label: "Aggiungi articolo", icon: IconPlus },
+                  ...(me.role === "ADMIN" ? [{ href: "/impostazioni", label: "Impostazioni", icon: IconSettings }] : []),
+                ].map((v) => (
+                  <Link key={v.href} href={v.href} className="flex items-center gap-3 border-t border-line2 px-4 py-3 text-[14px] font-medium">
+                    <v.icon width={18} height={18} className="text-accent" />
+                    {v.label}
+                  </Link>
+                ))}
+                <button
+                  onClick={() => {
+                    setFoglio(null);
+                    setProfileOpen(true);
+                  }}
+                  className="flex w-full items-center gap-3 border-t border-line2 px-4 py-3 text-left text-[14px] font-medium"
+                >
+                  <IconUser width={18} height={18} className="text-accent" />
+                  Modifica profilo
+                </button>
+                <button
+                  onClick={logout}
+                  disabled={loggingOut}
+                  className="flex w-full items-center gap-3 border-t border-line2 px-4 py-3 text-left text-[14px] font-medium text-danger"
+                >
+                  <IconLogout width={18} height={18} />
+                  Esci
+                </button>
+                <p className="border-t border-line2 px-4 py-2 text-center text-[10px] tracking-wide text-muted2/70">
+                  powered by <span className="font-semibold">GAM Solution</span>
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {profileOpen && (
         <ProfileModal

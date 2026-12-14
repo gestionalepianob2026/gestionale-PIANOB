@@ -1,85 +1,92 @@
-// Stile comune del gestionale (lo stesso dell'assistente statistiche):
-// card bianche su fondo grigio chiaro, testata con sfumatura lime, riquadro
-// nero con icona lime, pulsanti neri con testo lime.
+// Sistema grafico del gestionale, ripreso da grafica/PIANO-B-gestionale.html:
+// fondo grigio chiarissimo, card bianche arrotondate con ombra leggera, blu per
+// le azioni, pulsanti a pillola, liste a righe sottili, pallini di stato.
 // Solo presentazione: nessuna logica. Usabile da pagine server e client.
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /** Classi riusabili (per elementi che non possono usare i componenti). */
 export const ui = {
-  card: "overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]",
-  testata: "border-b border-line bg-gradient-to-r from-brand/40 via-brand/10 to-white",
+  card: "overflow-hidden rounded-[18px] bg-white shadow-card",
+  testata: "border-b border-line2 bg-white",
   btnPrimario:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-[13.5px] font-semibold text-brand transition hover:bg-ink/90 disabled:opacity-40",
-  btnAccento:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-[13.5px] font-semibold text-ink shadow-sm ring-1 ring-brand-dark transition hover:bg-brand-dark disabled:opacity-40",
+    "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-[18px] text-[14px] font-medium text-white transition hover:bg-accent-hover disabled:opacity-40",
   btnSecondario:
-    "inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:border-ink/30 disabled:opacity-40",
+    "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-velo px-[18px] text-[14px] font-medium text-accent transition hover:bg-velo2 disabled:opacity-40",
+  btnPericolo:
+    "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-velo px-[18px] text-[14px] font-medium text-danger transition hover:bg-velo2 disabled:opacity-40",
+  btnPiccolo: "!min-h-9 !px-3.5 !text-[13.5px]",
   input:
-    "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] text-ink outline-none transition placeholder:text-muted2 focus:border-ink/40",
-  chip: "rounded-full border border-line bg-line2/60 px-3 py-1.5 text-[12.5px] text-slate transition hover:border-ink/30 hover:bg-white hover:text-ink",
-  chipAttivo: "rounded-full border border-ink bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-brand",
-  thead: "bg-brand/60 text-ink",
-  zebra: "bg-line2/50",
-  etichetta: "text-[11.5px] font-semibold uppercase tracking-wide text-muted2",
+    "w-full rounded-xl border-0 bg-fondo px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-muted2 focus:ring-2 focus:ring-accent/60",
+  cerca:
+    "min-h-11 w-full rounded-full border-0 bg-white pl-[38px] pr-10 text-[14px] text-ink shadow-[0_0_0_1px_#e8e8ed] outline-none transition placeholder:text-muted2 focus:shadow-[0_0_0_2px_#0071e3]",
+  etichetta: "text-[13px] text-muted",
+  cap: "text-[13px] uppercase tracking-[.02em] text-muted",
+  segmenti: "flex max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-velo p-0.5",
+  segmento: "grid min-h-8 place-items-center whitespace-nowrap rounded-[7px] px-3.5 text-[13px] font-medium text-ink transition",
+  segmentoAttivo:
+    "grid min-h-8 place-items-center whitespace-nowrap rounded-[7px] bg-white px-3.5 text-[13px] font-semibold text-ink shadow-seg",
+  riga: "flex items-center justify-between gap-4 border-b border-line2 last:border-0",
+  errore: "rounded-xl bg-danger/8 px-4 py-3 text-[14px] font-medium text-danger",
+  successo: "rounded-xl bg-okbg px-4 py-3 text-[14px] font-medium text-ok",
+  avviso: "rounded-xl bg-warnbg px-4 py-3 text-[14px] text-warn",
 };
 
-/** Riquadro nero con icona lime (il "marchio" delle testate). */
+/** Riquadro azzurro con icona. */
 export function Tessera({ children, grande = false }: { children: ReactNode; grande?: boolean }) {
   return (
     <span
-      className={`grid shrink-0 place-items-center bg-ink text-brand ${grande ? "size-10 rounded-xl" : "size-7 rounded-lg"}`}
+      className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${grande ? "size-11 rounded-xl" : "size-9 rounded-full"}`}
     >
       {children}
     </span>
   );
 }
 
-/** Intestazione di pagina: card con fascia lime, icona, titolo, sottotitolo e azioni. */
+/** Intestazione di pagina: titolo grande, sottotitolo grigio, pulsanti a destra. */
 export function PageHeader({
-  icona,
   occhiello,
   titolo,
   sottotitolo,
   azioni,
-  children,
+  compatto = false,
 }: {
-  icona?: ReactNode;
   occhiello?: ReactNode;
   titolo: ReactNode;
   sottotitolo?: ReactNode;
   azioni?: ReactNode;
-  children?: ReactNode;
+  compatto?: boolean;
 }) {
   return (
-    <header className={ui.card}>
-      <div className={`flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6 ${children ? ui.testata : "bg-gradient-to-r from-brand/40 via-brand/10 to-white"}`}>
-        <div className="flex min-w-0 items-center gap-3.5">
-          {icona && <Tessera grande>{icona}</Tessera>}
-          <div className="min-w-0">
-            {occhiello && <p className="text-[12px] font-semibold capitalize text-slate/80">{occhiello}</p>}
-            <h1 className="truncate text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{titolo}</h1>
-            {sottotitolo && <p className="mt-0.5 text-[12.5px] leading-snug text-slate">{sottotitolo}</p>}
-          </div>
-        </div>
-        {azioni && <div className="flex flex-wrap items-center gap-2">{azioni}</div>}
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 max-w-[680px] flex-col gap-1.5 sm:gap-2">
+        {occhiello && <p className="text-[15px] text-muted first-letter:uppercase">{occhiello}</p>}
+        <h1
+          className={`font-semibold leading-[1.08] tracking-[-0.025em] text-ink ${
+            compatto ? "text-[30px] sm:text-[34px]" : "text-[32px] sm:text-[40px]"
+          }`}
+        >
+          {titolo}
+        </h1>
+        {sottotitolo && (
+          <p className={`leading-[1.45] text-muted ${compatto ? "text-[15px]" : "text-[15px] sm:text-[17px]"}`}>{sottotitolo}</p>
+        )}
       </div>
-      {children && <div className="px-5 py-4 sm:px-6">{children}</div>}
+      {azioni && <div className="flex max-w-full flex-wrap items-center gap-2.5">{azioni}</div>}
     </header>
   );
 }
 
-/** Card con testata a fascia lime (come la chat delle statistiche). */
+/** Card con titolo e nota o azione a destra. */
 export function Card({
-  icona,
   titolo,
   sottotitolo,
   destra,
   children,
   className = "",
-  corpo = "px-5 py-4",
+  corpo = "px-5 pb-5 sm:px-6",
 }: {
-  icona?: ReactNode;
   titolo?: ReactNode;
   sottotitolo?: ReactNode;
   destra?: ReactNode;
@@ -90,13 +97,10 @@ export function Card({
   return (
     <section className={`${ui.card} ${className}`}>
       {(titolo || destra) && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 ${ui.testata}`}>
-          <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-ink">
-              {icona && <Tessera>{icona}</Tessera>}
-              {titolo}
-            </h2>
-            {sottotitolo && <p className="mt-0.5 text-[12px] leading-snug text-slate/80">{sottotitolo}</p>}
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[19px] font-semibold tracking-[-0.01em] text-ink">{titolo}</h2>
+            {sottotitolo && <p className="mt-1 text-[14px] leading-snug text-muted">{sottotitolo}</p>}
           </div>
           {destra}
         </div>
@@ -106,33 +110,110 @@ export function Card({
   );
 }
 
-/** Numero in evidenza (KPI). */
+/** Sezione in stile impostazioni: etichetta maiuscola grigia, card, nota sotto. */
+export function Gruppo({
+  titolo,
+  nota,
+  children,
+}: {
+  titolo: ReactNode;
+  nota?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={`px-4 font-normal ${ui.cap}`}>{titolo}</h2>
+      <div className={`${ui.card} !rounded-[14px]`}>{children}</div>
+      {nota && <p className="px-4 text-[13px] leading-[1.45] text-muted">{nota}</p>}
+    </section>
+  );
+}
+
+/** Numero in evidenza: etichetta, valore grande, nota. */
 export function Kpi({
   label,
   value,
   hint,
-  danger,
-  extra,
+  attenzione,
+  href,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
-  danger?: boolean;
-  extra?: ReactNode;
+  attenzione?: boolean;
+  href?: string;
 }) {
-  return (
-    <div className={`${ui.card} relative p-4`}>
-      <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand via-brand/50 to-transparent" />
-      <p className="truncate text-[10.5px] font-semibold tracking-wide text-muted2">{label}</p>
-      <p
-        className={`mt-1 truncate text-[clamp(16px,4.6vw,22px)] font-semibold leading-tight tracking-tight tabular-nums ${
-          danger ? "text-danger" : "text-ink"
+  const cls = `${ui.card} @container flex min-w-0 flex-col gap-1.5 px-5 py-5 sm:px-6`;
+  const contenuto = (
+    <>
+      <span className="text-[14px] text-muted">{label}</span>
+      <span
+        className={`truncate text-[clamp(22px,13cqi,32px)] font-semibold leading-[1.1] tracking-[-.02em] tabular-nums ${
+          attenzione ? "text-warn" : "text-ink"
         }`}
       >
         {value}
-      </p>
-      {hint && <p className="mt-0.5 truncate text-[11.5px] text-muted2">{hint}</p>}
-      {extra}
-    </div>
+      </span>
+      {hint && <span className="truncate text-[14px] text-muted">{hint}</span>}
+    </>
+  );
+  return href ? (
+    <Link href={href} className={cls}>
+      {contenuto}
+    </Link>
+  ) : (
+    <div className={cls}>{contenuto}</div>
+  );
+}
+
+export type TonoStato = "ok" | "warn" | "danger";
+const TONI: Record<TonoStato, { testo: string; punto: string }> = {
+  ok: { testo: "text-ok", punto: "bg-ok-dot" },
+  warn: { testo: "text-warn", punto: "bg-warn-dot" },
+  danger: { testo: "text-danger", punto: "bg-danger-dot" },
+};
+
+/** Pallino colorato + testo ("Disponibile", "Sotto scorta", "Finito"…). */
+export function Stato({ tono, children }: { tono: TonoStato; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-[7px] whitespace-nowrap font-medium ${TONI[tono].testo}`}>
+      <i aria-hidden className={`size-[7px] shrink-0 rounded-full ${TONI[tono].punto}`} />
+      {children}
+    </span>
+  );
+}
+
+/** Stato di un articolo: finito, sotto scorta o disponibile (stessa regola di isLow). */
+export function statoArticolo(p: { quantita: number; sogliaMin: number }): { tono: TonoStato; testo: string } {
+  if (p.quantita <= 0) return { tono: "danger", testo: "Finito" };
+  if (p.quantita <= p.sogliaMin) return { tono: "warn", testo: "Sotto scorta" };
+  return { tono: "ok", testo: "Disponibile" };
+}
+
+/** Interruttore. */
+export function Interruttore({
+  attivo,
+  onChange,
+  label,
+}: {
+  attivo: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={attivo}
+      aria-label={label}
+      onClick={() => onChange(!attivo)}
+      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${attivo ? "bg-ok-dot" : "bg-[#e9e9ea]"}`}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 size-[27px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,.2)] transition-transform ${
+          attivo ? "translate-x-5" : ""
+        }`}
+      />
+    </button>
   );
 }

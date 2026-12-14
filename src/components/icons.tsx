@@ -179,3 +179,46 @@ export const IconExpand = (p: P) => (
     <path d="m3 21 7-7" />
   </svg>
 );
+
+export const IconBell = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+);
+
+export const IconMenu = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </svg>
+);
+
+export const IconHome = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+  </svg>
+);
+
+export const IconColonne = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 4h16v16H4zM10 4v16M16 4v16" />
+  </svg>
+);
+
+export const IconOrdina = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 6h18M6 12h12M10 18h4" />
+  </svg>
+);
+
+export const IconMessaggio = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6.2A8 8 0 1 1 21 12z" />
+  </svg>
+);
+
+export const IconInvia = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M21 4 3 11l6 2 2 6 3-4 5 4z" />
+  </svg>
+);

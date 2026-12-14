@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { fmtNum, isLow, type ProductDTO } from "@/lib/format";
+import { fmtNum, fmtQta, isLow, nomeCategoria, type ProductDTO } from "@/lib/format";
 import {
   IconSearch,
   IconClose,
@@ -10,10 +10,9 @@ import {
   IconCheck,
   IconSpinner,
   IconDownload,
-  IconClipboard,
 } from "@/components/icons";
 import { PageHeader, ui } from "@/components/ui";
-import { MessaggioTab } from "./messaggio-tab";
+import { MessaggioTab, type MessaggioTelegram } from "./messaggio-tab";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
 
 type Tipo = "CARICO" | "SCARICO";
@@ -36,8 +35,10 @@ function nuovaGiacenza(attuale: number, d: Draft): number {
 
 export function GiacenzaClient({
   initialProducts,
+  telegram,
 }: {
   initialProducts: ProductDTO[];
+  telegram: MessaggioTelegram[];
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [mode, setMode] = useState<Mode>("MESSAGGIO");
@@ -128,248 +129,216 @@ export function GiacenzaClient({
     }
   }
 
-  const showLista = mode === "MANUALE";
+  const modalita = (
+    <div role="group" aria-label="Modalità" className="grid grid-cols-2 gap-0.5 rounded-[9px] bg-velo p-0.5">
+      <button
+        type="button"
+        aria-pressed={mode === "MESSAGGIO"}
+        onClick={() => setMode("MESSAGGIO")}
+        className={mode === "MESSAGGIO" ? ui.segmentoAttivo : ui.segmento}
+      >
+        Da messaggio
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === "MANUALE"}
+        onClick={() => setMode("MANUALE")}
+        className={mode === "MANUALE" ? ui.segmentoAttivo : ui.segmento}
+      >
+        Manuale
+      </button>
+    </div>
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5 pb-24">
-      {/* Header + tabs modalità */}
+    <div className="flex flex-col gap-6">
       <PageHeader
-        icona={<IconClipboard width={20} height={20} />}
         titolo="Consumi"
-        sottotitolo="Togli i prodotti usati nel turno, oppure incolla il messaggio dei ragazzi e li scala in automatico."
+        sottotitolo="Togli i prodotti usati nel turno, oppure incolla il messaggio dei ragazzi e lo scarico si prepara da solo."
         azioni={
           // eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina
           <a href="/api/products/export" className={ui.btnSecondario}>
             <IconDownload width={16} height={16} /> Esporta CSV
           </a>
         }
-      >
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-line2/60 p-1">
-          <TabBtn active={mode === "MESSAGGIO"} onClick={() => setMode("MESSAGGIO")}>
-            Da messaggio
-          </TabBtn>
-          <TabBtn active={mode === "MANUALE"} onClick={() => setMode("MANUALE")}>
-            Manuale
-          </TabBtn>
-        </div>
-      </PageHeader>
+      />
 
       {mode === "MESSAGGIO" ? (
         <MessaggioTab
+          modalita={modalita}
+          telegram={telegram}
           products={products}
           onApplied={applyUpdates}
           onToast={showToast}
         />
       ) : (
-        <div className={`${ui.card} flex flex-col gap-3 p-4`}>
-          {/* Search */}
-          <div className="relative">
-            <IconSearch
-              width={18}
-              height={18}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted2"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cerca prodotto, fornitore…"
-              className={`${ui.input} py-3 pl-11 pr-10`}
-            />
-            {search && (
-              <button
-                onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted2 hover:text-ink"
-              >
-                <IconClose width={16} height={16} />
-              </button>
-            )}
-          </div>
-
-          {/* Filtri: macro-categorie e sottocategorie */}
-          <CategoriaFiltro
-            products={products}
-            cat={activeCat}
-            sub={activeSub}
-            onChange={(c, sc) => {
-              setActiveCat(c);
-              setActiveSub(sc);
-            }}
-          />
-        </div>
-      )}
-
-      {/* Coda movimenti in attesa (modalità manuale) */}
-      {showLista && nDraft > 0 && (
-        <section className={ui.card}>
-          <div className={`flex items-center justify-between px-4 py-3 ${ui.testata}`}>
-            <h2 className="text-[14px] font-semibold">
-              In coda · {nDraft} {nDraft === 1 ? "modifica" : "modifiche"}
-            </h2>
-            <button
-              onClick={() => {
-                setDrafts({});
-                setQtyInput({});
-              }}
-              className="rounded-lg px-2 py-1 text-[12.5px] font-semibold text-muted transition hover:bg-white hover:text-ink"
-            >
-              Svuota
-            </button>
-          </div>
-          <ul className="flex flex-col divide-y divide-line2 px-4 py-1">
-            {draftEntries.map(([id, d]) => {
-              const p = byId.get(id);
-              if (!p) return null;
-              const nuova = nuovaGiacenza(p.quantita, d);
-              return (
-                <li
-                  key={id}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium">
-                      {p.prodotto}
-                    </p>
-                    <p className="text-[11.5px] tabular-nums text-muted2">
-                      <TipoLabel tipo={d.tipo} /> · {fmtNum(p.quantita)} →{" "}
-                      <span className="font-semibold text-ink">
-                        {fmtNum(nuova)}
-                      </span>
-                    </p>
-                  </div>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-[84px]">
+            <section className={`${ui.card} flex flex-col gap-4 p-5`}>
+              {modalita}
+              <div className="relative">
+                <IconSearch width={16} height={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted2" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Cerca prodotto"
+                  placeholder="Cerca prodotto, fornitore…"
+                  className={`${ui.input} !pl-10 !pr-10`}
+                />
+                {search && (
                   <button
-                    onClick={() => removeDraft(id)}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted2 transition hover:bg-danger/10 hover:text-danger"
+                    type="button"
+                    aria-label="Cancella la ricerca"
+                    onClick={() => setSearch("")}
+                    className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-muted2 hover:text-ink"
                   >
                     <IconClose width={15} height={15} />
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {error && (
-        <p className="rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
-          {error}
-        </p>
-      )}
-
-      {/* Lista prodotti (modalità manuale) */}
-      {showLista && (
-        <div className="flex flex-col gap-2.5">
-          {filtered.slice(0, LIMIT).map((p) => {
-            const draft = drafts[p.id];
-            const low = isLow(p);
-            return (
-              <div
-                key={p.id}
-                className={`${ui.card} p-4 transition ${
-                  draft ? "border-brand-dark ring-2 ring-brand/50" : ""
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="line-clamp-1 text-[14px] font-semibold text-ink">
-                      {p.prodotto}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-muted2">
-                      {p.categoria}
-                      {p.fornitore ? ` · ${p.fornitore}` : ""}
-                    </p>
-                  </div>
-                  <div className="shrink-0 rounded-xl bg-line2/60 px-3 py-1.5 text-right">
-                    <p className="text-[10px] font-semibold tracking-wide text-muted2">
-                      GIACENZA
-                    </p>
-                    <p
-                      className={`text-[18px] font-semibold leading-tight tabular-nums ${
-                        low ? "text-danger" : "text-ink"
-                      }`}
-                    >
-                      {fmtNum(p.quantita)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex items-center gap-2">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    value={qtyInput[p.id] ?? ""}
-                    onChange={(e) =>
-                      setQtyInput((q) => ({ ...q, [p.id]: e.target.value }))
-                    }
-                    placeholder="q.tà"
-                    className={`${ui.input} w-20 px-2 text-center text-[15px] font-semibold tabular-nums`}
-                  />
-                  <button
-                    onClick={() => setMovDraft(p, "SCARICO")}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-[13px] font-semibold text-danger transition hover:border-danger/40 hover:bg-danger/5"
-                  >
-                    <IconArrowDown width={16} height={16} /> Togli
-                  </button>
-                  <button
-                    onClick={() => setMovDraft(p, "CARICO")}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-white py-2.5 text-[13px] font-semibold text-ok transition hover:border-ok/40 hover:bg-ok/5"
-                  >
-                    <IconArrowUp width={16} height={16} /> Aggiungi
-                  </button>
-                </div>
-
-                {draft && (
-                  <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-brand/25 px-2.5 py-1.5 text-[12px] text-slate">
-                    <span className="grid size-4 shrink-0 place-items-center rounded bg-ink text-brand">
-                      <IconCheck width={11} height={11} />
-                    </span>
-                    In coda: <TipoLabel tipo={draft.tipo} /> · nuova giacenza{" "}
-                    <span className="font-semibold text-ink">
-                      {fmtNum(nuovaGiacenza(p.quantita, draft))}
-                    </span>
-                  </p>
                 )}
               </div>
-            );
-          })}
+              <CategoriaFiltro
+                products={products}
+                cat={activeCat}
+                sub={activeSub}
+                onChange={(c, sc) => {
+                  setActiveCat(c);
+                  setActiveSub(sc);
+                }}
+              />
+            </section>
 
-          {filtered.length === 0 && (
-            <div className={`${ui.card} p-8 text-center text-[13px] text-muted2`}>
-              Nessun prodotto trovato.
-            </div>
-          )}
-          {filtered.length > LIMIT && (
-            <p className="px-2 py-1 text-center text-[12px] text-muted2">
-              Mostrati i primi {LIMIT} di {filtered.length} — affina la ricerca
-              per trovarne altri.
-            </p>
-          )}
+            {error && <p className={ui.errore}>{error}</p>}
+
+            {/* Modifiche in attesa di essere salvate */}
+            {nDraft > 0 && (
+              <section className={ui.card}>
+                <div className="flex items-center justify-between px-5 pb-1 pt-4">
+                  <h2 className="text-[17px] font-semibold">
+                    {nDraft} {nDraft === 1 ? "modifica" : "modifiche"} da salvare
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrafts({});
+                      setQtyInput({});
+                    }}
+                    className="min-h-9 text-[14px] text-accent hover:underline"
+                  >
+                    Svuota
+                  </button>
+                </div>
+                <ul className="max-h-[320px] overflow-y-auto">
+                  {draftEntries.map(([id, d]) => {
+                    const p = byId.get(id);
+                    if (!p) return null;
+                    return (
+                      <li key={id} className={`${ui.riga} px-5 py-2.5`}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[15px] font-medium">{p.prodotto}</span>
+                          <span className="block text-[13px] tabular-nums text-muted">
+                            <TipoLabel tipo={d.tipo} /> {fmtNum(d.value)} · {fmtNum(p.quantita)} →{" "}
+                            <b className="font-semibold text-ink">{fmtNum(nuovaGiacenza(p.quantita, d))}</b>
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Togli ${p.prodotto} dalle modifiche`}
+                          onClick={() => removeDraft(id)}
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-muted2 transition hover:bg-velo hover:text-danger"
+                        >
+                          <IconClose width={15} height={15} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="hidden p-5 pt-3 lg:block">
+                  <button type="button" onClick={submit} disabled={saving} className={`${ui.btnPrimario} w-full`}>
+                    {saving && <IconSpinner width={17} height={17} />}
+                    Salva giacenze
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* Elenco prodotti */}
+          <section aria-label="Prodotti" className={`${ui.card} min-w-0`}>
+            {filtered.slice(0, LIMIT).map((p) => {
+              const draft = drafts[p.id];
+              return (
+                <div
+                  key={p.id}
+                  className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-line2 px-5 py-3.5 last:border-0 ${draft ? "bg-accent-soft" : ""}`}
+                >
+                  <div className="min-w-0 flex-[1_1_220px]">
+                    <p className="truncate text-[15px] font-medium" title={p.prodotto}>{p.prodotto}</p>
+                    <p className="truncate text-[13px] text-muted">
+                      {nomeCategoria(p.categoria)}
+                      {p.fornitore ? ` · ${p.fornitore}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-[13px] tabular-nums text-muted">
+                      In magazzino{" "}
+                      <b className={`font-semibold ${p.quantita <= 0 ? "text-danger" : isLow(p) ? "text-warn" : "text-ink"}`}>
+                        {fmtQta(p.quantita, p.unita)}
+                      </b>
+                      {draft && (
+                        <>
+                          {" → "}
+                          <b className="font-semibold text-accent">{fmtQta(nuovaGiacenza(p.quantita, draft), p.unita)}</b>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 max-sm:w-full">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="any"
+                      value={qtyInput[p.id] ?? ""}
+                      onChange={(e) => setQtyInput((q) => ({ ...q, [p.id]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") setMovDraft(p, "SCARICO");
+                      }}
+                      aria-label={`Quantità per ${p.prodotto}`}
+                      placeholder="0"
+                      className={`${ui.input} !w-[76px] shrink-0 text-center font-semibold tabular-nums ${draft ? "!bg-white" : ""}`}
+                    />
+                    <button type="button" onClick={() => setMovDraft(p, "SCARICO")} className={`${ui.btnPericolo} max-sm:flex-1`}>
+                      <IconArrowDown width={15} height={15} /> Togli
+                    </button>
+                    <button type="button" onClick={() => setMovDraft(p, "CARICO")} className={`${ui.btnSecondario} max-sm:flex-1`}>
+                      <IconArrowUp width={15} height={15} /> Aggiungi
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            {filtered.length === 0 && <p className="px-5 py-12 text-center text-[15px] text-muted">Nessun prodotto trovato.</p>}
+            {filtered.length > LIMIT && (
+              <p className="px-5 py-3.5 text-center text-[13px] text-muted">
+                Mostrati i primi {LIMIT} di {filtered.length}. Cerca per nome per trovare gli altri.
+              </p>
+            )}
+          </section>
         </div>
       )}
 
-      {/* Barra registra (sticky, modalità manuale) */}
-      {showLista && nDraft > 0 && (
-        <div className="fixed inset-x-0 bottom-[60px] z-40 px-4 lg:bottom-6 lg:left-64">
-          <div className="mx-auto flex max-w-[880px] items-center justify-between gap-3 rounded-2xl border border-ink bg-ink px-4 py-3 text-white shadow-xl ring-1 ring-brand/30 lg:px-5">
-            <span className="text-[13px] font-medium">
-              {nDraft} {nDraft === 1 ? "modifica" : "modifiche"} da salvare
-            </span>
-            <button
-              onClick={submit}
-              disabled={saving}
-              className={`${ui.btnAccento} px-5 text-[14px]`}
-            >
-              {saving && <IconSpinner width={17} height={17} />}
-              Salva giacenze
-            </button>
-          </div>
+      {/* Barra di salvataggio su telefono */}
+      {mode === "MANUALE" && nDraft > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 pl-4 pr-[84px] lg:hidden">
+          <button type="button" onClick={submit} disabled={saving} className={`${ui.btnPrimario} !min-h-14 w-full shadow-[0_8px_24px_rgba(0,113,227,.35)]`}>
+            {saving && <IconSpinner width={17} height={17} />}
+            Salva giacenze ({nDraft})
+          </button>
         </div>
       )}
 
       {/* Toast esito */}
       {toast && (
-        <div className="fixed inset-x-0 bottom-[60px] z-50 flex justify-center px-4 lg:bottom-6 lg:left-64">
-          <div className="flex items-center gap-2 rounded-xl bg-ok px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl ring-1 ring-black/5">
+        <div className="fixed inset-x-0 bottom-[calc(144px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6">
+          <div className="flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-medium text-white shadow-xl" role="status">
             <IconCheck width={16} height={16} />
             {toast}
           </div>
@@ -386,25 +355,4 @@ function TipoLabel({ tipo }: { tipo: Tipo }) {
   } as const;
   const { t, c } = map[tipo];
   return <span className={`font-semibold ${c}`}>{t}</span>;
-}
-
-function TabBtn({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-lg py-2.5 text-[13px] font-semibold transition ${
-        active ? "bg-ink text-brand shadow-sm" : "text-muted hover:bg-white hover:text-ink"
-      }`}
-    >
-      {children}
-    </button>
-  );
 }

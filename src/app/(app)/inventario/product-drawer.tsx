@@ -7,17 +7,16 @@ import {
   fmtQta,
   prezzoLordo,
   valoreRiga,
-  isLow,
+  nomeCategoria,
   type ProductDTO,
 } from "@/lib/format";
 import {
   IconClose,
   IconTrash,
-  IconAlert,
   IconSpinner,
   IconChevron,
 } from "@/components/icons";
-import { ui } from "@/components/ui";
+import { Stato, statoArticolo, ui } from "@/components/ui";
 
 /** Valori già usati nel gestionale, proposti nei menu a tendina della scheda. */
 export type Suggerimenti = {
@@ -108,7 +107,7 @@ export function ProductDrawer({
     };
   }, []);
 
-  const low = isLow(form);
+  const st = statoArticolo(form);
   const dirty = JSON.stringify(form) !== JSON.stringify(product);
   const unita = form.unita?.trim() || "pz";
   const qtaCambiata = form.quantita !== product.quantita;
@@ -168,41 +167,28 @@ export function ProductDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto overscroll-contain bg-[#f4f5f7] shadow-2xl sm:border-l sm:border-line">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto overscroll-contain bg-fondo shadow-2xl">
         {/* Testata */}
         <div className="sticky top-0 z-10 bg-white">
           <div className={`flex items-start justify-between gap-3 px-5 py-4 sm:px-7 ${ui.testata}`}>
             <div className="min-w-0">
-              <span className="text-[11.5px] font-semibold uppercase tracking-wide text-slate/80">
-                {form.categoria}
+              <p className="text-[14px] text-muted">
+                {nomeCategoria(form.categoria)}
                 {form.tipologia ? ` › ${form.tipologia}` : ""}
                 {form.zona ? ` · ${form.zona}` : ""}
-              </span>
-              <h2 className="mt-0.5 text-[20px] font-semibold leading-tight tracking-tight sm:text-[22px]">
-                {form.prodotto}
-              </h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {low ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-danger/10 px-2.5 py-1 text-[11.5px] font-semibold text-danger">
-                    <IconAlert width={13} height={13} /> SOTTO SCORTA
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-ink px-2.5 py-1 text-[11.5px] font-semibold text-brand">
-                    {fmtQta(form.quantita, form.unita)} in magazzino
-                  </span>
-                )}
-                {form.fornitore && (
-                  <span className="rounded-full border border-line bg-white px-2.5 py-1 text-[11.5px] font-medium text-slate">
-                    {form.fornitore}
-                  </span>
-                )}
-              </div>
+              </p>
+              <h2 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.02em] sm:text-[26px]">{form.prodotto}</h2>
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px]">
+                <Stato tono={st.tono}>{st.testo}</Stato>
+                <span className="tabular-nums text-muted">{fmtQta(form.quantita, form.unita)} in magazzino</span>
+                {form.fornitore && <span className="text-muted">{form.fornitore}</span>}
+              </p>
             </div>
             <button
               onClick={onClose}
               aria-label="Chiudi"
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-brand transition hover:bg-ink/90"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-velo text-slate transition hover:bg-velo2"
             >
               <IconClose width={18} height={18} />
             </button>
@@ -212,16 +198,15 @@ export function ProductDrawer({
         <div className="flex flex-col gap-5 px-5 py-5 sm:px-7">
           {/* Giacenza */}
           <section className={`${ui.card} relative p-5`}>
-            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand via-brand/50 to-transparent" />
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className="text-[15px] font-semibold">Giacenza</p>
-                <p className="text-[12.5px] text-muted2">
+                <p className="text-[17px] font-semibold">Giacenza</p>
+                <p className="text-[14px] text-muted">
                   Ogni modifica lascia un movimento di rettifica nello storico
                 </p>
               </div>
               {qtaCambiata && (
-                <span className="rounded-lg bg-brand/50 px-2 py-1 text-[12px] font-semibold tabular-nums">
+                <span className="rounded-full bg-accent-soft px-3 py-1 text-[13px] text-accent font-semibold tabular-nums">
                   {fmtNum(product.quantita)} → {fmtNum(form.quantita)} {unita}
                 </span>
               )}
@@ -237,7 +222,7 @@ export function ProductDrawer({
                   min={0}
                   value={form.quantita}
                   onChange={(e) => set("quantita", Math.max(0, Number(e.target.value)))}
-                  className="w-28 rounded-xl border border-line bg-white py-2.5 text-center text-[26px] font-semibold tabular-nums outline-none transition focus:border-ink/40"
+                  className="w-28 rounded-xl bg-fondo py-2 text-center text-[28px] font-semibold tabular-nums outline-none transition focus:ring-2 focus:ring-accent/60"
                 />
                 <span className="text-[14px] font-medium text-muted2">{unita}</span>
               </div>
@@ -271,7 +256,7 @@ export function ProductDrawer({
           <div className="grid gap-5 lg:grid-cols-2">
             {/* Dati articolo */}
             <section className={`${ui.card} flex flex-col gap-3.5 p-5`}>
-              <p className="text-[15px] font-semibold">Dati articolo</p>
+              <p className="text-[17px] font-semibold">Dati articolo</p>
               <Field label="Nome prodotto">
                 <input value={form.prodotto} onChange={(e) => set("prodotto", e.target.value)} className={inputCls} />
               </Field>
@@ -279,7 +264,7 @@ export function ProductDrawer({
                 <Field label="Categoria">
                   <select value={form.categoria} onChange={(e) => set("categoria", e.target.value)} className={inputCls}>
                     {categorie.map((c) => (
-                      <option key={c} value={c}>{c}</option>
+                      <option key={c} value={c}>{nomeCategoria(c)}</option>
                     ))}
                   </select>
                 </Field>
@@ -312,7 +297,7 @@ export function ProductDrawer({
 
             {/* Prezzi e scorte */}
             <section className={`${ui.card} flex flex-col gap-3.5 p-5`}>
-              <p className="text-[15px] font-semibold">Prezzi e scorta minima</p>
+              <p className="text-[17px] font-semibold">Prezzi e scorta minima</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={`Prezzo netto € / ${unita}`}>
                   <input
@@ -344,7 +329,7 @@ export function ProductDrawer({
                   className={inputCls}
                 />
               </Field>
-              <p className="text-[12px] text-muted2">
+              <p className="text-[13px] text-muted">
                 Sotto questa quantità l&apos;articolo compare tra quelli da riordinare. 0 = nessun avviso.
               </p>
               {dettaglio && (
@@ -363,11 +348,11 @@ export function ProductDrawer({
           {/* Soprannomi del bot */}
           {dettaglio && dettaglio.alias.length > 0 && (
             <section className={`${ui.card} p-5`}>
-              <p className="text-[15px] font-semibold">Come lo chiamano i ragazzi</p>
-              <p className="text-[12.5px] text-muted2">Soprannomi che il bot dei consumi riconosce da solo</p>
+              <p className="text-[17px] font-semibold">Come lo chiamano i ragazzi</p>
+              <p className="text-[14px] text-muted">Soprannomi che il bot dei consumi riconosce da solo</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {dettaglio.alias.map((a) => (
-                  <span key={a.termine} className="rounded-full border border-line bg-line2/60 px-3 py-1 text-[12.5px]">
+                  <span key={a.termine} className="rounded-full bg-fondo px-3 py-1.5 text-[14px]">
                     «{a.termine}» <span className="text-muted2">· {a.usi}×</span>
                   </span>
                 ))}
@@ -378,9 +363,9 @@ export function ProductDrawer({
           {/* Storico */}
           <section className={`${ui.card}`}>
             <div className="flex items-baseline justify-between gap-2 px-5 pt-5">
-              <p className="text-[15px] font-semibold">Ultimi movimenti</p>
+              <p className="text-[17px] font-semibold">Ultimi movimenti</p>
               {dettaglio && (
-                <span className="text-[12px] text-muted2">
+                <span className="text-[13px] text-muted">
                   {dettaglio.totaleMovimenti > dettaglio.movimenti.length
                     ? `ultimi ${dettaglio.movimenti.length} di ${dettaglio.totaleMovimenti}`
                     : `${dettaglio.totaleMovimenti} in tutto`}
@@ -398,29 +383,29 @@ export function ProductDrawer({
                 <p className="px-5 pb-5 text-[13px] text-muted2">Nessun movimento registrato.</p>
               )}
               {dettaglio && dettaglio.movimenti.length > 0 && (
-                <ul className="divide-y divide-line border-t border-line">
+                <ul className="divide-y divide-line2 border-t border-line2">
                   {dettaglio.movimenti.map((m) => {
                     const piu = m.qtaDopo >= m.qtaPrima;
                     return (
                       <li key={m.id} className="flex items-start gap-3 px-5 py-2.5">
                         <span
-                          className={`mt-0.5 w-[78px] shrink-0 rounded-md px-1.5 py-0.5 text-center text-[10.5px] font-bold uppercase tracking-wide ${
-                            m.tipo === "CARICO" ? "bg-brand/60 text-ink" : m.tipo === "SCARICO" ? "bg-ink text-brand" : "bg-line2 text-slate"
+                          className={`w-[68px] shrink-0 text-[14px] font-medium ${
+                            m.tipo === "CARICO" ? "text-ok" : m.tipo === "SCARICO" ? "text-warn" : "text-muted"
                           }`}
                         >
-                          {m.tipo}
+                          {nomeCategoria(m.tipo)}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-semibold tabular-nums">
+                          <p className="text-[15px] font-medium tabular-nums">
                             {piu ? "+" : "−"}
                             {fmtNum(m.quantita)} {unita}
                             <span className="ml-2 font-normal text-muted2">
                               {fmtNum(m.qtaPrima)} → {fmtNum(m.qtaDopo)}
                             </span>
                           </p>
-                          {m.note && <p className="truncate text-[12px] text-slate">{m.note}</p>}
+                          {m.note && <p className="truncate text-[13px] text-slate">{m.note}</p>}
                         </div>
-                        <div className="shrink-0 text-right text-[11.5px] text-muted2">
+                        <div className="shrink-0 text-right text-[13px] text-muted">
                           <p className="tabular-nums">{fmtData.format(new Date(m.createdAt))}</p>
                           {m.utente && <p>{m.utente}</p>}
                         </div>
@@ -433,7 +418,7 @@ export function ProductDrawer({
           </section>
 
           {error && (
-            <p className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-[13px] font-medium text-danger">
+            <p className={ui.errore}>
               {error}
             </p>
           )}
@@ -442,7 +427,7 @@ export function ProductDrawer({
             <button
               onClick={remove}
               disabled={deleting}
-              className="flex items-center justify-center gap-2 rounded-xl border border-danger/25 bg-white py-2.5 text-[13px] font-semibold text-danger transition hover:bg-danger/5 disabled:opacity-60"
+              className={`${ui.btnPericolo} self-center`}
             >
               <IconTrash width={16} height={16} /> Elimina articolo
             </button>
@@ -450,16 +435,16 @@ export function ProductDrawer({
         </div>
 
         {/* Salva */}
-        <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-line bg-white px-5 py-4 sm:px-7">
+        <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-line bg-white/85 px-5 py-3.5 backdrop-blur-xl sm:px-7">
           {dirty && (
-            <button onClick={() => setForm(product)} className={`${ui.btnSecondario} py-3.5`}>
+            <button onClick={() => setForm(product)} className={ui.btnSecondario}>
               Annulla
             </button>
           )}
           <button
             onClick={save}
             disabled={!dirty || saving}
-            className={`${ui.btnPrimario} flex-1 py-3.5 text-[15px] disabled:cursor-not-allowed`}
+            className={`${ui.btnPrimario} flex-1 !text-[15px] disabled:cursor-not-allowed`}
           >
             {saving && <IconSpinner width={18} height={18} />}
             {dirty ? "Salva modifiche" : "Nessuna modifica"}
@@ -470,7 +455,7 @@ export function ProductDrawer({
   );
 }
 
-const inputCls = `${ui.input} px-3 text-[14px]`;
+const inputCls = ui.input;
 
 /**
  * Campo di testo con menu a tendina: si scrive liberamente oppure si tocca la
@@ -494,9 +479,9 @@ function ComboBox({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputCls} pr-11`}
+        className={`${inputCls} !pr-11`}
       />
-      <span className="pointer-events-none absolute inset-y-1 right-1 grid w-9 place-items-center rounded-lg bg-line2 text-ink">
+      <span className="pointer-events-none absolute inset-y-1 right-1 grid w-9 place-items-center text-muted">
         <IconChevron width={16} height={16} className="rotate-90" />
       </span>
       <select
@@ -519,7 +504,7 @@ function BtnQta({ children, onClick }: { children: React.ReactNode; onClick: () 
     <button
       type="button"
       onClick={onClick}
-      className="h-11 min-w-11 rounded-xl bg-ink px-2.5 text-[14px] font-semibold tabular-nums text-brand transition hover:bg-ink/90"
+      className="size-11 rounded-full bg-velo text-[16px] font-semibold tabular-nums text-accent transition hover:bg-velo2"
     >
       {children}
     </button>
@@ -546,10 +531,10 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 
 function Box({ label, value, sotto }: { label: string; value: string; sotto?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-white p-3.5 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-      <p className="text-[11.5px] font-medium text-muted2">{label}</p>
-      <p className="mt-0.5 text-[17px] font-semibold tabular-nums">{value}</p>
-      {sotto && <p className="text-[11.5px] text-muted2">{sotto}</p>}
+    <div className="rounded-[14px] bg-white p-4 shadow-card">
+      <p className="text-[13px] text-muted">{label}</p>
+      <p className="mt-1 text-[19px] font-semibold tracking-[-0.01em] tabular-nums">{value}</p>
+      {sotto && <p className="text-[13px] text-muted">{sotto}</p>}
     </div>
   );
 }

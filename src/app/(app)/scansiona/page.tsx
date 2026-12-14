@@ -33,6 +33,11 @@ export default async function ScansionaPage({
       unita: true,
     },
   });
+  const bolle = await prisma.bolla.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, numero: true, fornitore: true, data: true, totale: true, createdAt: true },
+  });
   // macro-categorie nell'ordine del locale, poi le altre; sottocategorie per macro
   const presenti = new Set(rows.map((r) => r.categoria));
   const categorie = [
@@ -52,6 +57,13 @@ export default async function ScansionaPage({
       sottocategorie={sottocategorie}
       products={rows as ProductDTO[]}
       aiEnabled={aiConfigurata()}
+      recenti={bolle.map((b) => ({
+        id: b.id,
+        numero: b.numero,
+        fornitore: b.fornitore,
+        data: (b.data ?? b.createdAt).toISOString(),
+        totale: b.totale,
+      }))}
       bozza={bozzaId && risultatoBozza ? { id: bozzaId, risultato: risultatoBozza as unknown as Record<string, unknown> } : null}
       bozzaNonDisponibile={!!bozzaId && !risultatoBozza}
     />

@@ -3,7 +3,8 @@
 export const eur = new Intl.NumberFormat("it-IT", {
   style: "currency",
   currency: "EUR",
-});
+  useGrouping: "always",
+} as Intl.NumberFormatOptions);
 
 export function fmtEur(n: number): string {
   return eur.format(Number.isFinite(n) ? n : 0);
@@ -56,4 +57,14 @@ export function fmtQta(n: number, unita?: string | null): string {
 
 export function isLow(p: { quantita: number; sogliaMin: number }): boolean {
   return p.quantita <= p.sogliaMin;
+}
+
+/** Categoria come si legge a schermo: "VINI" → "Vini" (nel database resta maiuscola). */
+export function nomeCategoria(c: string): string {
+  return c && c === c.toUpperCase() ? c.charAt(0) + c.slice(1).toLowerCase() : c;
+}
+
+/** Intero con separatore delle migliaia: 1525 → "1.525". */
+export function fmtConta(n: number): string {
+  return new Intl.NumberFormat("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
 }

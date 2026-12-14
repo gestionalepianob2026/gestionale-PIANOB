@@ -1,20 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #dcfc5c;
-  --color-brand-dark: #bce82e;
-  --color-ink: #0a0a0a;
-  --color-line: #e5e7eb;
-  --color-line2: #eef0f2;
-  --color-muted: #6b7280;
-  --color-muted2: #9ca3af;
-  --color-slate: #374151;
-  --color-tint: #f4fbfc;
-  --color-danger: #dc2626;
-  --color-warn: #d97706;
-  --color-warnbg: #fef3c7;
-  --color-ok: #16a34a;
-  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  /* Grafica "PIANO-B-gestionale.html": grigio chiarissimo, card bianche, blu */
+  --color-fondo: #f5f5f7;
+  --color-accent: #0071e3;
+  --color-accent-hover: #0077ed;
+  --color-accent-soft: #eaf3fe;
+  --color-ink: #1d1d1f;
+  --color-line: #e8e8ed;
+  --color-line2: #ededf0;
+  --color-bordo: #d2d2d7;
+  --color-muted: #6e6e73;
+  --color-muted2: #86868b;
+  --color-slate: #424245;
+  --color-danger: #d70015;
+  --color-danger-dot: #ff3b30;
+  --color-warn: #c93400;
+  --color-warn-dot: #ff9500;
+  --color-warnbg: #fff4e5;
+  --color-ok: #248a3d;
+  --color-ok-dot: #34c759;
+  --color-okbg: #eaf8ee;
+  --color-velo: rgba(118, 118, 128, 0.12);
+  --color-velo2: rgba(118, 118, 128, 0.18);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
+  --shadow-seg: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), system-ui, sans-serif;
 }
 
 * {
@@ -26,10 +37,16 @@ html {
 }
 
 body {
-  background: #f5f6f8;
+  background: var(--color-fondo);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+button:not(:disabled),
+select:not(:disabled),
+summary {
+  cursor: pointer;
 }
 
 /* Scrollbar discreta */
@@ -38,20 +55,96 @@ body {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #e5e7eb;
+  background: #c7c7cc;
   border-radius: 9999px;
-  border: 3px solid #f5f6f8;
+  border: 3px solid #f5f5f7;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #d1d5db;
+  background: #a1a1a6;
 }
 
-/* Selezione testo e focus con i colori del gestionale */
 ::selection {
-  background: #dcfc5c;
-  color: #0a0a0a;
+  background: #cfe4fc;
+  color: #1d1d1f;
 }
-:focus-visible {
-  outline: 2px solid #bce82e;
-  outline-offset: 2px;
+/* nel layer base: i campi con un proprio stile di focus (outline-none) lo possono togliere */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #0071e3;
+    outline-offset: 2px;
+  }
+}
+
+/* Foglio articoli dell'Inventario */
+.foglio {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.foglio thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 38px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6e6e73;
+  background: #f7f7f9;
+  border-bottom: 1px solid #d2d2d7;
+  border-right: 1px solid #e8e8ed;
+  white-space: nowrap;
+}
+.foglio tbody td,
+.foglio tbody th,
+.foglio tfoot td {
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid #ededf0;
+  border-right: 1px solid #f0f0f3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.foglio tbody td,
+.foglio tbody th {
+  background: #fff;
+}
+.foglio tbody th {
+  text-align: left;
+  font-weight: 500;
+}
+.foglio tbody tr {
+  cursor: pointer;
+}
+.foglio tbody tr:hover td,
+.foglio tbody tr:hover th {
+  background: #f5f9ff;
+}
+.foglio tbody tr.sel td,
+.foglio tbody tr.sel th {
+  background: #eaf3fe;
+}
+.foglio tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #f7f7f9;
+  border-top: 1px solid #d2d2d7;
+  border-bottom: 0;
+  font-weight: 600;
+}
+.foglio .rn {
+  width: 44px;
+  text-align: center;
+  color: #86868b;
+  font-size: 12px;
+}
+.foglio tbody .rn {
+  background: #fafafc;
+}
+.foglio .dx {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

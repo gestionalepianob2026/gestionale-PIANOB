@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IconDownload, IconSpinner, IconChart, IconDoc } from "@/components/icons";
+import { IconArrowUp, IconDownload, IconSpinner, IconDoc } from "@/components/icons";
+import { ui } from "@/components/ui";
 import { csvReport, mostra, type Risposta } from "@/lib/report-statistiche";
 
 type Messaggio = { id: number; domanda: string; risposta?: Risposta; errore?: string };
@@ -88,44 +89,20 @@ export default function AssistenteStatistiche() {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-gradient-to-r from-brand/40 via-brand/10 to-white px-5 py-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-[16px] font-semibold tracking-tight">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-[13px] text-brand">✦</span>
-            Assistente statistiche
-          </h2>
-          <p className="mt-1 max-w-2xl text-[12.5px] leading-snug text-slate">
-            Chiedi quello che vuoi sapere, con parole tue. Ti preparo un report Excel completo e impaginato, con i numeri
-            calcolati direttamente dal magazzino (mai inventati) e le osservazioni più utili.
-          </p>
-        </div>
-      </div>
+    <section className="flex min-w-0 flex-col gap-2.5">
+      <h2 className={`px-5 font-normal ${ui.cap}`}>Chiedi ai tuoi dati</h2>
+      <div className={`${ui.card} flex flex-col gap-4 p-5`}>
+      <p className="text-[15px] leading-normal text-slate">
+        Scrivi una domanda e ricevi un report Excel con i numeri calcolati dal magazzino.
+      </p>
 
-      <div className="flex max-h-[720px] flex-col gap-5 overflow-y-auto px-5 py-5">
-        {messaggi.length === 0 && (
-          <div>
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted2">Prova con</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {SUGGERIMENTI.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => invia(s)}
-                  className="rounded-full border border-line bg-line2/60 px-3 py-1.5 text-[12.5px] text-slate transition hover:border-ink/30 hover:bg-white hover:text-ink"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
+      {messaggi.length > 0 && (
+      <div className="flex max-h-[720px] flex-col gap-5 overflow-y-auto">
         {messaggi.map((m) => (
           <div key={m.id} className="flex flex-col gap-3">
-            <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-[13.5px] text-white">{m.domanda}</div>
+            <div className="ml-auto max-w-[85%] rounded-[20px] rounded-br-[6px] bg-accent px-4 py-2.5 text-[15px] text-white">{m.domanda}</div>
             {m.errore && (
-              <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-danger/30 bg-danger/5 px-4 py-2.5 text-[13px] text-danger">
+              <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-danger/8 px-4 py-2.5 text-[14px] text-danger">
                 {m.errore}
               </div>
             )}
@@ -134,20 +111,21 @@ export default function AssistenteStatistiche() {
         ))}
 
         {inCorso && (
-          <div className="flex max-w-[85%] items-center gap-3 rounded-2xl rounded-bl-md border border-line bg-line2/50 px-4 py-3 text-[13px] text-slate">
+          <div className="flex max-w-[85%] items-center gap-3 rounded-2xl rounded-bl-md bg-fondo px-4 py-3 text-[14px] text-slate">
             <IconSpinner width={16} height={16} className="animate-spin" />
             {FASI[fase]}
           </div>
         )}
         <div ref={fondo} />
       </div>
+      )}
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           invia(testo);
         }}
-        className="flex items-end gap-2 border-t border-line bg-line2/40 px-4 py-3"
+        className="flex items-end gap-2 rounded-[24px] bg-fondo p-1 pl-4 shadow-[inset_0_0_0_1px_#e8e8ed] focus-within:shadow-[inset_0_0_0_2px_#0071e3]"
       >
         <textarea
           value={testo}
@@ -159,18 +137,37 @@ export default function AssistenteStatistiche() {
             }
           }}
           rows={1}
-          placeholder={messaggi.length ? "Chiedi altro, o modifica il report (es. «ora solo per mese»)…" : "Es. fammi le statistiche sulle bevande analcoliche dell'ultimo mese"}
-          className="max-h-40 min-h-[44px] flex-1 resize-y rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none transition focus:border-ink/40"
+          aria-label="Domanda"
+          placeholder={messaggi.length ? "Chiedi altro, o modifica il report…" : "Quali vini abbiamo consumato di più?"}
+          className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-[9px] text-[15px] leading-[22px] outline-none placeholder:text-muted"
           disabled={inCorso}
         />
         <button
           type="submit"
+          aria-label="Crea report"
+          title="Crea report"
           disabled={inCorso || testo.trim().length < 3}
-          className="h-[44px] rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-brand transition hover:bg-ink/90 disabled:opacity-40"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:bg-accent-hover disabled:opacity-40"
         >
-          Crea report
+          <IconArrowUp width={16} height={16} strokeWidth={2.2} />
         </button>
       </form>
+
+      {messaggi.length === 0 && (
+        <div className="flex flex-wrap gap-2">
+          {SUGGERIMENTI.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => invia(s)}
+              className="min-h-9 rounded-[18px] bg-fondo px-3.5 py-1.5 text-left text-[14px] transition hover:bg-line2"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+      </div>
     </section>
   );
 }
@@ -183,20 +180,18 @@ function Report({ r }: { r: Risposta }) {
   const righe = f ? (tutte ? f.righe : f.righe.slice(0, MAX)) : [];
 
   return (
-    <div className="max-w-full rounded-2xl rounded-bl-md border border-line bg-white shadow-sm">
+    <div className="max-w-full overflow-hidden rounded-[18px] border border-line bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted2">
-            <IconChart width={13} height={13} /> {r.periodo}
-          </p>
+          <p className="text-[13px] text-muted">{r.periodo}</p>
           <h3 className="mt-0.5 text-[17px] font-semibold tracking-tight text-ink">{r.titolo}</h3>
-          <p className="text-[12.5px] text-muted">{r.sottotitolo}</p>
+          <p className="text-[13px] text-muted">{r.sottotitolo}</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <button
             type="button"
             onClick={() => scaricaExcel(r)}
-            className="flex items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm ring-1 ring-brand-dark transition hover:bg-brand-dark"
+            className={`${ui.btnPrimario} ${ui.btnPiccolo}`}
           >
             <IconDownload width={15} height={15} /> Scarica Excel
           </button>
@@ -204,7 +199,7 @@ function Report({ r }: { r: Risposta }) {
             type="button"
             onClick={() => scaricaCsvCompleto(r)}
             title="Tutto il report in un unico CSV: intestazione, osservazioni e tutti i fogli con i totali"
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink shadow-sm transition hover:border-ink/30"
+            className={`${ui.btnSecondario} ${ui.btnPiccolo}`}
           >
             <IconDoc width={15} height={15} /> Scarica CSV
           </button>
@@ -212,14 +207,14 @@ function Report({ r }: { r: Risposta }) {
       </div>
 
       {r.avviso && (
-        <p className="mx-4 mt-3 rounded-xl bg-warnbg px-3 py-2 text-[12.5px] text-warn">{r.avviso}</p>
+        <p className="mx-4 mt-3 rounded-xl bg-warnbg px-3 py-2 text-[13px] text-warn">{r.avviso}</p>
       )}
 
       {r.osservazioni.length > 0 && (
-        <ul className="mx-4 mt-3 flex flex-col gap-1.5 rounded-xl bg-tint px-4 py-3">
+        <ul className="mx-4 mt-3 flex flex-col gap-1.5 rounded-xl bg-fondo px-4 py-3">
           {r.osservazioni.map((o, i) => (
             <li key={i} className="flex gap-2 text-[13px] leading-snug text-slate">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand-dark" />
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
               {o}
             </li>
           ))}
@@ -237,20 +232,20 @@ function Report({ r }: { r: Risposta }) {
                   setAttivo(i);
                   setTutte(false);
                 }}
-                className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[12.5px] font-semibold transition ${
-                  i === attivo ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
+                className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-semibold transition ${
+                  i === attivo ? "border-accent text-accent" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                {x.nome} <span className="font-normal text-muted2">· {x.righe.length}</span>
+                {x.nome} <span className="font-normal text-muted">· {x.righe.length}</span>
               </button>
             ))}
           </div>
           {f && (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-[12.5px]">
+                <table className="w-full min-w-[560px] text-[13px]">
                   <thead>
-                    <tr className="bg-brand/60">
+                    <tr className="bg-[#f7f7f9]">
                       {f.colonne.map((c) => (
                         <th
                           key={c.key}
@@ -263,7 +258,7 @@ function Report({ r }: { r: Risposta }) {
                   </thead>
                   <tbody>
                     {righe.map((riga, i) => (
-                      <tr key={i} className={i % 2 ? "bg-line2/50" : ""}>
+                      <tr key={i} className="border-b border-line2">
                         {f.colonne.map((c, k) => (
                           <td
                             key={c.key}
@@ -278,7 +273,7 @@ function Report({ r }: { r: Risposta }) {
                     ))}
                     {f.righe.length === 0 && (
                       <tr>
-                        <td colSpan={f.colonne.length} className="px-3 py-4 text-center text-muted2">
+                        <td colSpan={f.colonne.length} className="px-3 py-4 text-center text-muted">
                           Nessun dato
                         </td>
                       </tr>
@@ -286,7 +281,7 @@ function Report({ r }: { r: Risposta }) {
                   </tbody>
                   {f.totali && (tutte || f.righe.length <= MAX) && (
                     <tfoot>
-                      <tr className="border-t-2 border-ink bg-tint font-semibold">
+                      <tr className="border-t border-bordo bg-[#f7f7f9] font-semibold">
                         {f.colonne.map((c) => (
                           <td key={c.key} className={`px-3 py-2 ${c.formato === "testo" ? "text-left" : "text-right tabular-nums"}`}>
                             {f.totali![c.key] === undefined ? "" : mostra(f.totali![c.key], c.formato)}
@@ -299,13 +294,13 @@ function Report({ r }: { r: Risposta }) {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 {f.righe.length > MAX ? (
-                  <button type="button" onClick={() => setTutte((t) => !t)} className="text-[12.5px] font-semibold text-ink underline-offset-2 hover:underline">
+                  <button type="button" onClick={() => setTutte((t) => !t)} className="min-h-9 text-[14px] font-medium text-accent hover:underline">
                     {tutte ? "Mostra meno" : `Mostra tutte le ${f.righe.length} righe`}
                   </button>
                 ) : (
                   <span />
                 )}
-                <span className="text-[11.5px] text-muted2">Anteprima · il report completo è nell&apos;Excel e nel CSV</span>
+                <span className="text-[13px] text-muted">Anteprima · il report completo è nell&apos;Excel e nel CSV</span>
               </div>
             </>
           )}

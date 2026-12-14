@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { IconCheck, IconClipboard, IconPlus, IconSettings, IconSpinner, IconTrash, IconUser } from "@/components/icons";
-import { Card, PageHeader, ui } from "@/components/ui";
+import Link from "next/link";
+import { IconDownload, IconInvia, IconSpinner } from "@/components/icons";
+import { Gruppo as Sezione, Interruttore, ui } from "@/components/ui";
 
 type Gruppo = {
   id: string;
@@ -50,16 +51,18 @@ const fmtDataOra = (iso: string) =>
     minute: "2-digit",
   });
 
-const btn = `${ui.btnSecondario} gap-1.5`;
-const btnScuro = `${ui.btnPrimario} gap-1.5 px-3.5 py-2 text-[13px]`;
+const btn = ui.btnSecondario;
+const btnP = `${ui.btnSecondario} ${ui.btnPiccolo}`;
+const riga = `${ui.riga} min-h-[52px] px-4 py-2.5 text-[15px]`;
+const sotto = "block text-[13px] leading-[1.45] text-muted";
+
 
 function Avviso({ msg }: { msg: Msg }) {
   if (!msg) return null;
   return (
     <p
-      className={`mt-3 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium ${
-        msg.ok ? "border-ok/20 bg-ok/10 text-ok" : "border-danger/20 bg-danger/10 text-danger"
-      }`}
+      role="status"
+      className={msg.ok ? ui.successo : ui.errore}
     >
       {msg.testo}
     </p>
@@ -67,23 +70,32 @@ function Avviso({ msg }: { msg: Msg }) {
 }
 
 function Pallino({ stato }: { stato: "ok" | "warn" | "ko" }) {
-  const c = stato === "ok" ? "bg-ok" : stato === "warn" ? "bg-warn" : "bg-danger";
-  return <span className={`inline-block size-2.5 shrink-0 rounded-full ${c}`} />;
+  const c = stato === "ok" ? "bg-ok-dot" : stato === "warn" ? "bg-warn-dot" : "bg-danger-dot";
+  return <span className={`mt-[7px] inline-block size-2 shrink-0 rounded-full ${c}`} />;
 }
 
+type Pannello = "telegram" | "esportazioni";
+const PANNELLI: { key: Pannello; label: string; colore: string; icona: React.ReactNode }[] = [
+  { key: "telegram", label: "Bot Telegram", colore: "bg-[#2aabee]", icona: <IconInvia width={15} height={15} strokeWidth={2} /> },
+  { key: "esportazioni", label: "Esportazioni", colore: "bg-[#8e8e93]", icona: <IconDownload width={15} height={15} strokeWidth={2} /> },
+];
+
 export function ImpostazioniClient({
+  nome,
   botConfigurato,
   codiceIniziale,
   gruppiIniziali,
   attivita,
   totaliRighe,
 }: {
+  nome: string;
   botConfigurato: boolean;
   codiceIniziale: string;
   gruppiIniziali: Gruppo[];
   attivita: Attivita[];
   totaliRighe: Record<string, number>;
 }) {
+  const [pannello, setPannello] = useState<Pannello>("telegram");
   const [codice, setCodice] = useState(codiceIniziale);
   const [salvato, setSalvato] = useState(codiceIniziale);
   const [mostra, setMostra] = useState(false);
@@ -250,362 +262,479 @@ export function ImpostazioniClient({
   const manca = wh?.aggiornamenti && !wh.aggiornamenti.includes("my_chat_member");
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
-      <PageHeader
-        icona={<IconSettings width={20} height={20} />}
-        titolo="Impostazioni"
-        sottotitolo={<>Riservate all&apos;amministratore.</>}
-      />
-
-      {/* --- STATO DEL BOT ------------------------------------------------ */}
-      <Card
-        icona={<IconSettings width={15} height={15} />}
-        titolo="Bot Telegram"
-        sottotitolo="I ragazzi scrivono i consumi nel gruppo e il magazzino si scarica da solo."
-        destra={
-          <button onClick={() => void aggiornaStato()} disabled={caricoStato} className={btn}>
-            {caricoStato ? <IconSpinner width={14} height={14} /> : null} Ricontrolla
-          </button>
-        }
-        corpo="px-5 pb-5 pt-1"
-      >
-
-        {!botConfigurato && (
-          <p className="mt-3 rounded-xl border border-warn/25 bg-warnbg px-3.5 py-2.5 text-[13px] font-medium text-[#92400e]">
-            Sul server mancano le variabili TELEGRAM_BOT_TOKEN e/o TELEGRAM_WEBHOOK_SECRET (almeno 16
-            caratteri): impostale su Render (Environment) e rifai il deploy.
-          </p>
-        )}
-
-        {caricoStato && !stato ? (
-          <p className="mt-4 flex items-center gap-2 text-[13px] text-muted2">
-            <IconSpinner width={14} height={14} /> Controllo il bot su Telegram…
-          </p>
-        ) : stato && !stato.raggiungibile ? (
-          <p className="mt-4 flex items-center gap-2 text-[13px] font-medium text-danger">
-            <Pallino stato="ko" /> {stato.errore}
-          </p>
-        ) : stato?.bot ? (
-          <ul className="mt-4 flex flex-col divide-y divide-line2 rounded-xl border border-line text-[13px]">
-            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
-              <Pallino stato="ok" />
-              <span>
-                Bot <b>@{stato.bot.username}</b> ({stato.bot.nome}) raggiungibile.
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
-              <Pallino stato={webhookGiusto ? (erroreRecente ? "warn" : "ok") : "ko"} />
-              <span className="min-w-0">
-                {webhookGiusto ? (
-                  <>Collegato a questo sito: i messaggi arrivano al gestionale.</>
-                ) : wh?.url ? (
-                  <>
-                    Collegato a un <b>altro indirizzo</b>: <span className="break-all text-muted2">{wh.url}</span>. I
-                    messaggi non arrivano qui finché non premi «Collega a questo sito».
-                  </>
-                ) : (
-                  <>Non collegato a nessun sito: il bot non riceve i messaggi.</>
-                )}
-                {wh && wh.inCoda > 0 && (
-                  <span className="block text-muted2">{wh.inCoda} messaggi in coda da consegnare.</span>
-                )}
-                {erroreRecente && (
-                  <span className="block text-[#92400e]">
-                    Ultimo errore di consegna ({fmtDataOra(wh!.ultimoErroreIl!)}): {erroreRecente}
-                  </span>
-                )}
-                {webhookGiusto && manca && (
-                  <span className="block text-[#92400e]">
-                    Collegamento vecchio: premi «Collega a questo sito» per ricevere anche le uscite dai gruppi.
-                  </span>
-                )}
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
-              <Pallino stato={stato.bot.leggeTutto ? "ok" : "warn"} />
-              <span>
-                {stato.bot.leggeTutto ? (
-                  <>Legge tutti i messaggi del gruppo.</>
-                ) : (
-                  <>
-                    <b>Privacy attiva:</b> nei gruppi il bot vede solo i comandi, non i consumi. Su Telegram apri
-                    @BotFather → <code>/setprivacy</code> → scegli il bot → <b>Disable</b>. Poi togli e rimetti
-                    il bot nel gruppo (oppure rendilo amministratore).
-                  </>
-                )}
-              </span>
-            </li>
-            {!stato.bot.puoEntrareNeiGruppi && (
-              <li className="flex items-start gap-2.5 px-3.5 py-2.5 [&>span:first-child]:mt-[5px]">
-                <Pallino stato="ko" />
-                <span>
-                  Il bot non può essere aggiunto ai gruppi: @BotFather → <code>/setjoingroups</code> → Enable.
-                </span>
-              </li>
-            )}
-          </ul>
-        ) : null}
-
-        {stato?.raggiungibile && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              onClick={() => void azioneBot("collega", {}, "Bot collegato a questo sito.")}
-              disabled={!!occupato || !botConfigurato || !sitoHttps}
-              className={btnScuro}
-              title={sitoHttps ? undefined : "Funziona solo dal sito online (HTTPS)"}
-            >
-              {occupato === "collega" ? <IconSpinner width={14} height={14} /> : <IconCheck width={14} height={14} />}
-              {webhookGiusto ? "Ricollega" : "Collega a questo sito"}
-            </button>
-            {wh?.url && (
-              <button
-                onClick={() => {
-                  if (confirm("Scollegare il bot? Smetterà di ricevere i messaggi di tutti i gruppi finché non lo ricolleghi."))
-                    void azioneBot("scollega", {}, "Bot scollegato: non riceve più messaggi.");
-                }}
-                disabled={!!occupato}
-                className={btn}
-              >
-                {occupato === "scollega" ? <IconSpinner width={14} height={14} /> : null} Scollega
-              </button>
-            )}
-          </div>
-        )}
-        {stato?.raggiungibile && !sitoHttps && (
-          <p className="mt-2 text-[12px] text-muted2">
-            Stai usando il gestionale in locale ({stato.webhookAtteso ?? "indirizzo sconosciuto"}): Telegram può
-            collegarsi solo al sito online in HTTPS. Da qui puoi comunque gestire i gruppi.
-          </p>
-        )}
-        <Avviso msg={msgBot} />
-      </Card>
-
-      {/* --- COLLEGA UN GRUPPO -------------------------------------------- */}
-      <Card
-        icona={<IconPlus width={15} height={15} />}
-        titolo="Collega un gruppo"
-        sottotitolo={
-          <>
-            Il modo più semplice: genera un link, aprilo dal telefono, scegli il gruppo. Il bot entra e si
-            attiva da solo. Il link vale una sola volta e scade dopo 30 minuti.
-          </>
-        }
-        corpo="px-5 pb-5 pt-1"
-      >
-
-        {stato?.invito ? (
-          <div className="mt-4 rounded-xl border border-brand-dark/50 bg-brand/15 p-3.5">
-            <p className="text-[11.5px] font-semibold tracking-wide text-slate">
-              LINK ATTIVO · scade alle{" "}
-              {new Date(stato.invito.scade).toLocaleTimeString("it-IT", {
-                timeZone: "Europe/Rome",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              {stato.invito.sostituisci ? " · sposta il bot (gli altri gruppi verranno disattivati)" : ""}
-            </p>
-            <p className="mt-1.5 break-all rounded-lg border border-line bg-white px-3 py-2 font-mono text-[12.5px]">{stato.invito.link}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a href={stato.invito.link} target="_blank" rel="noopener noreferrer" className={btnScuro}>
-                Apri in Telegram
-              </a>
-              <button onClick={() => void copia(stato.invito!.link)} className={btn}>
-                {copiato ? "Copiato ✓" : "Copia link"}
-              </button>
-              <button onClick={() => void azioneBot("annullaInvito")} disabled={!!occupato} className={btn}>
-                Annulla link
-              </button>
-              <button
-                onClick={() => {
-                  void ricaricaGruppi();
-                  void aggiornaStato();
-                }}
-                className={btn}
-              >
-                Ho collegato il gruppo
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-4 flex flex-col gap-3">
-            {gruppi.length > 0 && (
-              <label className="flex items-start gap-2.5 text-[13px]">
-                <input
-                  type="checkbox"
-                  checked={sostituisci}
-                  onChange={(e) => setSostituisci(e.target.checked)}
-                  className="mt-0.5 size-4 accent-ink"
-                />
-                <span>
-                  <b>Sposta il bot</b> nel nuovo gruppo: disattiva {gruppi.length === 1 ? "il gruppo attuale" : `i ${gruppi.length} gruppi attuali`}{" "}
-                  (riceveranno un avviso).
-                </span>
-              </label>
-            )}
-            <div>
-              <button
-                onClick={() => void azioneBot("invito", { sostituisci })}
-                disabled={!!occupato || !stato?.raggiungibile}
-                className={btnScuro}
-              >
-                {occupato === "invito" ? <IconSpinner width={14} height={14} /> : null}
-                Genera link di collegamento
-              </button>
-            </div>
-          </div>
-        )}
-
-        <details className="mt-5 rounded-xl border border-line bg-line2/40 px-3.5 py-2.5 open:bg-white">
-          <summary className="cursor-pointer text-[13px] font-semibold text-slate hover:text-ink">
-            In alternativa: parola d&apos;ordine (/attiva)
-          </summary>
-          <p className="mt-2 text-[12.5px] text-muted2">
-            Aggiungi il bot al gruppo a mano e scrivi lì <code>/attiva PAROLA</code>. Se il bot è
-            amministratore cancella subito il messaggio con la parola.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input
-              type={mostra ? "text" : "password"}
-              value={codice}
-              onChange={(e) => setCodice(e.target.value.replace(/\s/g, ""))}
-              maxLength={40}
-              autoComplete="off"
-              placeholder="es. bancone2026"
-              className={`${ui.input} min-w-0 w-auto flex-1`}
-            />
-            <button type="button" onClick={() => setMostra((m) => !m)} className={btn}>
-              {mostra ? "Nascondi" : "Mostra"}
-            </button>
-            <button onClick={salvaCodice} disabled={saving || codice === salvato || codice.length < 4} className={btnScuro}>
-              {saving ? <IconSpinner width={14} height={14} /> : <IconCheck width={14} height={14} />}
-              Salva
-            </button>
-          </div>
-          <p className="mt-2 text-[12px] text-muted2">
-            Da 4 a 40 caratteri, senza spazi. Cambiarla non disattiva i gruppi già collegati.
-          </p>
-          <Avviso msg={msgCodice} />
-        </details>
-      </Card>
-
-      {/* --- GRUPPI COLLEGATI --------------------------------------------- */}
-      <Card
-        icona={<IconUser width={15} height={15} />}
-        titolo="Gruppi collegati"
-        destra={
-          <span className="rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-brand">
-            {gruppi.length} {gruppi.length === 1 ? "gruppo attivo" : "gruppi attivi"}
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <nav aria-label="Sezioni impostazioni" className="flex shrink-0 flex-col gap-1 lg:w-[240px]">
+        <div className="flex items-center gap-3 px-2.5 pb-3 pt-1 lg:pb-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73] text-[17px] font-semibold text-white">
+            {nome.charAt(0).toUpperCase()}
           </span>
-        }
-      >
-        {gruppi.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line bg-line2/40 px-4 py-5 text-center text-[13px] text-muted2">
-            Nessun gruppo collegato: il bot non scarica nulla. Usa «Genera link di collegamento» qui sopra.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {gruppi.map((g) => (
-              <li key={g.id} className="rounded-xl border border-line bg-line2/30 p-3.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold">{g.titolo ?? "Chat senza nome"}</p>
-                    <p className="text-[11.5px] text-muted2">
-                      collegato il {new Date(g.createdAt).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} ·{" "}
-                      {g.messaggi} {g.messaggi === 1 ? "messaggio" : "messaggi"} di consumi
-                      {g.ultimoMessaggio ? ` · ultimo ${fmtDataOra(g.ultimoMessaggio)}` : ""} · ID {g.chatId}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => void azioneGruppo(g, "prova")} disabled={!!occupato} className={btn}>
-                    {occupato === `prova:${g.id}` ? <IconSpinner width={14} height={14} /> : null}
-                    Messaggio di prova
-                  </button>
-                  <button onClick={() => void azioneGruppo(g, "aggiorna")} disabled={!!occupato} className={btn}>
-                    {occupato === `aggiorna:${g.id}` ? <IconSpinner width={14} height={14} /> : null}
-                    Verifica
-                  </button>
-                  <button
-                    onClick={() => setConferma({ g, esci: false })}
-                    disabled={!!occupato}
-                    className={`${btn} hover:!text-danger`}
-                  >
-                    Disattiva
-                  </button>
-                  <button
-                    onClick={() => setConferma({ g, esci: true })}
-                    disabled={!!occupato}
-                    className={`${btn} !border-danger/30 !text-danger hover:!bg-danger/5`}
-                  >
-                    {occupato === `del:${g.id}` ? <IconSpinner width={14} height={14} /> : <IconTrash width={14} height={14} />}
-                    Elimina ed esci dal gruppo
-                  </button>
-                </div>
-                {conferma?.g.id === g.id && (
-                  <div className="mt-3 rounded-xl border border-danger/20 bg-danger/5 p-3 text-[13px]">
-                    <p>
-                      {conferma.esci
-                        ? "Il gruppo viene scollegato e il bot esce dal gruppo Telegram. Lo storico degli scarichi resta nel gestionale."
-                        : "Il bot resta nel gruppo ma non scarica più nulla finché non lo riattivi."}
-                    </p>
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        onClick={() => void disattiva(g, conferma.esci)}
-                        className="rounded-lg bg-danger px-3 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-danger/90"
-                      >
-                        Conferma
-                      </button>
-                      <button onClick={() => setConferma(null)} className="rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] font-semibold text-slate transition hover:text-ink">
-                        Annulla
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <Avviso msg={msgGruppi} />
-        <p className="mt-4 text-[12px] text-muted2">
-          Se qualcuno toglie il bot da un gruppo, il gruppo si disattiva da solo. Anche nel gruppo si può scrivere{" "}
-          <code>/disattiva</code>.
-        </p>
-      </Card>
+          <span className="min-w-0">
+            <span className="block truncate text-[15px] font-semibold">{nome}</span>
+            <span className="block text-[13px] text-muted">Amministratore</span>
+          </span>
+        </div>
+        <div className="flex gap-1 lg:flex-col">
+          {PANNELLI.map((x) => {
+            const on = x.key === pannello;
+            return (
+              <button
+                key={x.key}
+                type="button"
+                aria-current={on ? "page" : undefined}
+                onClick={() => setPannello(x.key)}
+                className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-medium transition max-lg:flex-1 ${
+                  on ? "bg-accent text-white" : "hover:bg-black/4"
+                }`}
+              >
+                <span className={`grid size-[26px] shrink-0 place-items-center rounded-[7px] text-white ${x.colore}`}>{x.icona}</span>
+                {x.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-      {/* --- ATTIVITÀ ----------------------------------------------------- */}
-      <Card
-        icona={<IconClipboard width={15} height={15} />}
-        titolo="Ultima attività del bot"
-        sottotitolo={
-          <>
-            Totale righe: {totaliRighe.APPLICATA ?? 0} scaricate · {totaliRighe.IN_ATTESA ?? 0} in attesa di scelta ·{" "}
-            {totaliRighe.SALTATA ?? 0} saltate · {totaliRighe.ANNULLATA ?? 0} annullate
-          </>
-        }
-        corpo="px-5 pb-4 pt-1"
-      >
-        {attivita.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-dashed border-line bg-line2/40 px-4 py-5 text-center text-[13px] text-muted2">Nessun messaggio di consumi ricevuto finora.</p>
-        ) : (
-          <ul className="mt-3 flex flex-col divide-y divide-line2">
-            {attivita.map((a) => (
-              <li key={a.id} className="py-2.5">
-                <div className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-muted2">
-                  <span className="font-semibold text-muted">{a.mittente ?? "?"}</span>
-                  <span>· {a.gruppo}</span>
-                  <span>· {fmtDataOra(a.createdAt)}</span>
-                  {a.annullato && <span className="font-semibold text-danger">· ANNULLATO</span>}
-                </div>
-                <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-[13px]">{a.testo}</p>
-                <p className="mt-0.5 text-[11.5px] text-muted2">
-                  {a.scaricate} scaricate{a.inAttesa ? ` · ${a.inAttesa} in attesa` : ""}
-                  {a.saltate ? ` · ${a.saltate} saltate` : ""}
+      {pannello === "esportazioni" ? (
+        <div className="flex min-w-0 flex-1 flex-col gap-7">
+          <Titolo titolo="Esportazioni" testo="Scarica i dati del gestionale in file CSV, da aprire con Excel." />
+          <Sezione titolo="File disponibili">
+            <div className={riga}>
+              <span>
+                Inventario completo
+                <span className={sotto}>Tutti gli articoli con prezzi, giacenze e valore</span>
+              </span>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
+              <a href="/api/products/export" className={btnP}>
+                Scarica
+              </a>
+            </div>
+            <div className={riga}>
+              <span>
+                Controllo gestione, ultimi 30 giorni
+                <span className={sotto}>Consumi, acquisti, fornitori, riordino e movimenti</span>
+              </span>
+              <a href="/api/statistiche/export?p=30" download className={btnP}>
+                Scarica
+              </a>
+            </div>
+            <div className={riga}>
+              <span>
+                Controllo gestione, tutto lo storico
+                <span className={sotto}>Gli stessi dati dall&apos;inizio a oggi</span>
+              </span>
+              <a href="/api/statistiche/export?p=tutto" download className={btnP}>
+                Scarica
+              </a>
+            </div>
+          </Sezione>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-7">
+          <Titolo titolo="Bot Telegram" testo="I ragazzi scrivono i consumi nel gruppo e il magazzino si scarica da solo." />
+
+          {/* --- STATO DEL BOT --- */}
+          <div className="flex flex-col gap-3">
+            {!botConfigurato && (
+              <p className={ui.avviso}>
+                Sul server mancano le variabili TELEGRAM_BOT_TOKEN e/o TELEGRAM_WEBHOOK_SECRET (almeno 16 caratteri):
+                impostale nelle variabili d&apos;ambiente del server e rifai il deploy.
+              </p>
+            )}
+            <Sezione titolo="Stato">
+              {caricoStato && !stato ? (
+                <p className={`${riga} !justify-start !gap-2.5 text-muted`}>
+                  <IconSpinner width={16} height={16} /> Controllo il bot su Telegram…
                 </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+              ) : stato && !stato.raggiungibile ? (
+                <p className={`${riga} !items-start !justify-start !gap-2.5 text-danger`}>
+                  <Pallino stato="ko" /> {stato.errore}
+                </p>
+              ) : stato?.bot ? (
+                <>
+                  <div className={riga}>
+                    <span className="flex min-w-0 items-start gap-2.5">
+                      <Pallino stato="ok" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">@{stato.bot.username} raggiungibile</span>
+                    </span>
+                    <span className="shrink-0 text-[14px] text-muted">{stato.bot.nome}</span>
+                  </div>
+                  <div className={riga}>
+                    <span className="flex min-w-0 items-start gap-2.5">
+                      <Pallino stato={webhookGiusto ? (erroreRecente ? "warn" : "ok") : "ko"} />
+                      <span className="min-w-0">
+                        {webhookGiusto
+                          ? "Collegato al gestionale"
+                          : wh?.url
+                            ? "Collegato a un altro indirizzo"
+                            : "Non collegato: il bot non riceve i messaggi"}
+                        {!webhookGiusto && wh?.url && (
+                          <span className={sotto}>
+                            <span className="break-all">{wh.url}</span>. I messaggi non arrivano qui finché non premi «Collega a
+                            questo sito».
+                          </span>
+                        )}
+                        {wh && wh.inCoda > 0 && <span className={sotto}>{wh.inCoda} messaggi in coda da consegnare.</span>}
+                        {erroreRecente && (
+                          <span className={`${sotto} !text-warn`}>
+                            Ultimo errore di consegna ({fmtDataOra(wh!.ultimoErroreIl!)}): {erroreRecente}
+                          </span>
+                        )}
+                        {webhookGiusto && manca && (
+                          <span className={`${sotto} !text-warn`}>
+                            Collegamento vecchio: premi «Ricollega» per ricevere anche le uscite dai gruppi.
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    {webhookGiusto && !erroreRecente && <span className="shrink-0 text-[14px] text-muted">I messaggi arrivano</span>}
+                  </div>
+                  <div className={riga}>
+                    <span className="flex min-w-0 items-start gap-2.5">
+                      <Pallino stato={stato.bot.leggeTutto ? "ok" : "warn"} />
+                      <span className="min-w-0">
+                        {stato.bot.leggeTutto ? "Legge tutti i messaggi del gruppo" : "Vede solo i comandi, non i consumi"}
+                        {!stato.bot.leggeTutto && (
+                          <span className={sotto}>
+                            Su Telegram apri @BotFather → <code>/setprivacy</code> → scegli il bot → <b>Disable</b>. Poi togli e
+                            rimetti il bot nel gruppo (oppure rendilo amministratore).
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </div>
+                  {!stato.bot.puoEntrareNeiGruppi && (
+                    <div className={`${riga} !items-start !justify-start !gap-2.5`}>
+                      <Pallino stato="ko" />
+                      <span>
+                        Non può essere aggiunto ai gruppi
+                        <span className={sotto}>
+                          @BotFather → <code>/setjoingroups</code> → Enable.
+                        </span>
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className={`${riga} text-muted`}>Stato del bot non disponibile.</p>
+              )}
+            </Sezione>
+            <div className="flex flex-wrap gap-2.5 px-1">
+              <button type="button" onClick={() => void aggiornaStato()} disabled={caricoStato} className={btn}>
+                {caricoStato && <IconSpinner width={15} height={15} />} Ricontrolla
+              </button>
+              {stato?.raggiungibile && (
+                <button
+                  type="button"
+                  onClick={() => void azioneBot("collega", {}, "Bot collegato a questo sito.")}
+                  disabled={!!occupato || !botConfigurato || !sitoHttps}
+                  className={webhookGiusto ? btn : ui.btnPrimario}
+                  title={sitoHttps ? undefined : "Funziona solo dal sito online (HTTPS)"}
+                >
+                  {occupato === "collega" && <IconSpinner width={15} height={15} />}
+                  {webhookGiusto ? "Ricollega" : "Collega a questo sito"}
+                </button>
+              )}
+              {stato?.raggiungibile && wh?.url && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm("Scollegare il bot? Smetterà di ricevere i messaggi di tutti i gruppi finché non lo ricolleghi."))
+                      void azioneBot("scollega", {}, "Bot scollegato: non riceve più messaggi.");
+                  }}
+                  disabled={!!occupato}
+                  className={ui.btnPericolo}
+                >
+                  {occupato === "scollega" && <IconSpinner width={15} height={15} />} Scollega
+                </button>
+              )}
+            </div>
+            {stato?.raggiungibile && !sitoHttps && (
+              <p className="px-4 text-[13px] leading-[1.45] text-muted">
+                Stai usando il gestionale in locale ({stato.webhookAtteso ?? "indirizzo sconosciuto"}): Telegram può collegarsi solo
+                al sito online in HTTPS. Da qui puoi comunque gestire i gruppi.
+              </p>
+            )}
+            <Avviso msg={msgBot} />
+          </div>
+
+          {/* --- GRUPPI COLLEGATI --- */}
+          <div className="flex flex-col gap-3">
+            {gruppi.length === 0 ? (
+              <Sezione titolo="Gruppo collegato">
+                <p className={`${riga} text-muted`}>Nessun gruppo collegato: il bot non scarica nulla. Genera un link qui sotto.</p>
+              </Sezione>
+            ) : (
+              gruppi.map((g, i) => (
+                <Sezione
+                  key={g.id}
+                  titolo={gruppi.length === 1 ? "Gruppo collegato" : `Gruppo collegato ${i + 1} di ${gruppi.length}`}
+                  nota={
+                    i === gruppi.length - 1 ? (
+                      <>
+                        Se qualcuno toglie il bot dal gruppo, il gruppo si disattiva da solo. Nel gruppo si può anche scrivere{" "}
+                        <code>/disattiva</code>.
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <div className={riga}>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{g.titolo ?? "Chat senza nome"}</span>
+                      <span className={sotto}>
+                        Collegato il {new Date(g.createdAt).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })} · ID {g.chatId}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-okbg px-2.5 py-1 text-[12px] font-semibold text-ok">Attivo</span>
+                  </div>
+                  <div className={riga}>
+                    <span>Messaggi di consumo</span>
+                    <span className="text-right tabular-nums text-muted">
+                      {g.messaggi}
+                      {g.ultimoMessaggio ? ` · ultimo ${fmtDataOra(g.ultimoMessaggio)}` : ""}
+                    </span>
+                  </div>
+                  <div className={riga}>
+                    <span>Messaggio di prova</span>
+                    <button type="button" onClick={() => void azioneGruppo(g, "prova")} disabled={!!occupato} className={btnP}>
+                      {occupato === `prova:${g.id}` && <IconSpinner width={14} height={14} />} Invia
+                    </button>
+                  </div>
+                  <div className={riga}>
+                    <span>Verifica collegamento</span>
+                    <button type="button" onClick={() => void azioneGruppo(g, "aggiorna")} disabled={!!occupato} className={btnP}>
+                      {occupato === `aggiorna:${g.id}` && <IconSpinner width={14} height={14} />} Verifica
+                    </button>
+                  </div>
+                  <div className={riga}>
+                    <span>
+                      Disattiva il gruppo
+                      <span className={sotto}>Il bot resta nel gruppo ma non scarica più nulla</span>
+                    </span>
+                    <button type="button" onClick={() => setConferma({ g, esci: false })} disabled={!!occupato} className={btnP}>
+                      Disattiva
+                    </button>
+                  </div>
+                  <div className={riga}>
+                    <button
+                      type="button"
+                      onClick={() => setConferma({ g, esci: true })}
+                      disabled={!!occupato}
+                      className="flex min-h-9 items-center gap-2 text-danger hover:underline"
+                    >
+                      {occupato === `del:${g.id}` && <IconSpinner width={14} height={14} />}
+                      Elimina ed esci dal gruppo
+                    </button>
+                  </div>
+                  {conferma?.g.id === g.id && (
+                    <div className="bg-danger/6 px-4 py-4 text-[15px] leading-normal">
+                      <p>
+                        {conferma.esci
+                          ? "Il gruppo viene scollegato e il bot esce dal gruppo Telegram. Lo storico degli scarichi resta nel gestionale."
+                          : "Il bot resta nel gruppo ma non scarica più nulla finché non lo riattivi."}
+                      </p>
+                      <div className="mt-3 flex gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => void disattiva(g, conferma.esci)}
+                          className={`${ui.btnPrimario} ${ui.btnPiccolo} !bg-danger hover:!bg-danger/90`}
+                        >
+                          {conferma.esci ? "Elimina ed esci" : "Disattiva"}
+                        </button>
+                        <button type="button" onClick={() => setConferma(null)} className={btnP}>
+                          Annulla
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </Sezione>
+              ))
+            )}
+            <Avviso msg={msgGruppi} />
+          </div>
+
+          {/* --- COLLEGA UN GRUPPO --- */}
+          <div className="flex flex-col gap-3">
+            <Sezione titolo="Collega un nuovo gruppo">
+              {stato?.invito ? (
+                <div className="border-b border-line2 px-4 py-4">
+                  <p className="text-[15px] font-medium">
+                    Link attivo fino alle{" "}
+                    {new Date(stato.invito.scade).toLocaleTimeString("it-IT", {
+                      timeZone: "Europe/Rome",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                  <p className={sotto}>
+                    Aprilo dal telefono e scegli il gruppo.
+                    {stato.invito.sostituisci ? " Gli altri gruppi verranno disattivati." : ""}
+                  </p>
+                  <p className="mt-2.5 break-all rounded-xl bg-fondo px-3.5 py-2.5 font-mono text-[13px]">{stato.invito.link}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a
+                      href={stato.invito.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${ui.btnPrimario} ${ui.btnPiccolo}`}
+                    >
+                      Apri in Telegram
+                    </a>
+                    <button type="button" onClick={() => void copia(stato.invito!.link)} className={btnP}>
+                      {copiato ? "Copiato" : "Copia link"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void ricaricaGruppi();
+                        void aggiornaStato();
+                      }}
+                      className={btnP}
+                    >
+                      Ho collegato il gruppo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void azioneBot("annullaInvito")}
+                      disabled={!!occupato}
+                      className={`${ui.btnPericolo} ${ui.btnPiccolo}`}
+                    >
+                      Annulla link
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {gruppi.length > 0 && (
+                    <div className={riga}>
+                      <span>
+                        Sposta il bot nel nuovo gruppo
+                        <span className={sotto}>
+                          Disattiva {gruppi.length === 1 ? "il gruppo attuale, che riceverà" : `i ${gruppi.length} gruppi attuali, che riceveranno`}{" "}
+                          un avviso
+                        </span>
+                      </span>
+                      <Interruttore attivo={sostituisci} onChange={setSostituisci} label="Sposta il bot nel nuovo gruppo" />
+                    </div>
+                  )}
+                  <div className={riga}>
+                    <span>
+                      Link di collegamento
+                      <span className={sotto}>Aprilo dal telefono e scegli il gruppo · vale una volta, scade in 30 minuti</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void azioneBot("invito", { sostituisci })}
+                      disabled={!!occupato || !stato?.raggiungibile}
+                      className={`${ui.btnPrimario} ${ui.btnPiccolo}`}
+                    >
+                      {occupato === "invito" && <IconSpinner width={14} height={14} />}
+                      Genera link
+                    </button>
+                  </div>
+                </>
+              )}
+              <details>
+                <summary className="flex min-h-[52px] items-center justify-between gap-4 px-4 py-2.5 text-[15px]">
+                  In alternativa: parola d&apos;ordine
+                  <span className="font-mono text-[14px] text-muted">/attiva</span>
+                </summary>
+                <div className="flex flex-col gap-3 px-4 pb-4">
+                  <p className="text-[14px] leading-normal text-muted">
+                    Aggiungi il bot al gruppo a mano e scrivi lì <code>/attiva PAROLA</code>. Se il bot è amministratore cancella
+                    subito il messaggio con la parola.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type={mostra ? "text" : "password"}
+                      value={codice}
+                      onChange={(e) => setCodice(e.target.value.replace(/\s/g, ""))}
+                      maxLength={40}
+                      autoComplete="off"
+                      aria-label="Parola d'ordine"
+                      placeholder="es. bancone2026"
+                      className={`${ui.input} !w-auto min-w-0 flex-[1_1_180px]`}
+                    />
+                    <button type="button" onClick={() => setMostra((m) => !m)} className={btn}>
+                      {mostra ? "Nascondi" : "Mostra"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={salvaCodice}
+                      disabled={saving || codice === salvato || codice.length < 4}
+                      className={ui.btnPrimario}
+                    >
+                      {saving && <IconSpinner width={15} height={15} />}
+                      Salva
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-muted">
+                    Da 4 a 40 caratteri, senza spazi. Cambiarla non disattiva i gruppi già collegati.
+                  </p>
+                  <Avviso msg={msgCodice} />
+                </div>
+              </details>
+            </Sezione>
+          </div>
+
+          {/* --- ATTIVITÀ --- */}
+          <Sezione titolo="Attività del bot">
+            <div className="grid grid-cols-2 border-b border-line2 sm:grid-cols-4">
+              <Totale n={totaliRighe.APPLICATA ?? 0} testo="scaricate" colore="text-ok" />
+              <Totale n={totaliRighe.IN_ATTESA ?? 0} testo="in attesa" colore="text-warn" />
+              <Totale n={totaliRighe.SALTATA ?? 0} testo="saltate" />
+              <Totale n={totaliRighe.ANNULLATA ?? 0} testo="annullate" />
+            </div>
+            {attivita.length === 0 ? (
+              <p className={`${riga} text-muted`}>Nessun messaggio di consumi ricevuto finora.</p>
+            ) : (
+              <>
+                <ul className="max-h-[420px] overflow-y-auto">
+                  {attivita.map((a) => (
+                    <li key={a.id} className="border-b border-line2 px-4 py-3">
+                      <p className="flex flex-wrap justify-between gap-x-3 text-[13px] text-muted">
+                        <span>
+                          <b className="text-[15px] font-semibold text-ink">{a.mittente ?? "Senza nome"}</b> · {a.gruppo}
+                        </span>
+                        <span>{fmtDataOra(a.createdAt)}</span>
+                      </p>
+                      <p className="mt-1 line-clamp-2 whitespace-pre-line text-[14px] leading-normal text-slate">{a.testo}</p>
+                      <p className="mt-1 text-[13px] text-muted">
+                        {a.annullato && <span className="font-medium text-danger">Annullato · </span>}
+                        {a.scaricate} scaricate{a.inAttesa ? ` · ${a.inAttesa} in attesa` : ""}
+                        {a.saltate ? ` · ${a.saltate} saltate` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <div className={`${riga} border-t border-line2`}>
+                  <span>Apri i messaggi nel dettaglio</span>
+                  <Link href="/giacenza" className="flex min-h-9 items-center text-accent hover:underline">
+                    Consumi ›
+                  </Link>
+                </div>
+              </>
+            )}
+          </Sezione>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Titolo({ titolo, testo }: { titolo: string; testo: string }) {
+  return (
+    <header className="flex flex-col gap-1.5">
+      <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em]">{titolo}</h1>
+      <p className="text-[15px] leading-normal text-muted">{testo}</p>
+    </header>
+  );
+}
+
+function Totale({ n, testo, colore = "text-ink" }: { n: number; testo: string; colore?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 p-4">
+      <span className={`text-[24px] font-semibold leading-tight tabular-nums ${colore}`}>{n}</span>
+      <span className="text-[13px] text-muted">{testo}</span>
     </div>
   );
 }

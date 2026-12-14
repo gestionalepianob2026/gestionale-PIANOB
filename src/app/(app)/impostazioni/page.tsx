@@ -25,6 +25,7 @@ export default async function ImpostazioniPage() {
   const titoli = new Map(gruppi.map((g) => [g.chatId, g.titolo]));
   return (
     <ImpostazioniClient
+      nome={user.name}
       botConfigurato={telegramConfigurato()}
       codiceIniziale={codice}
       gruppiIniziali={gruppi.map((g) => ({

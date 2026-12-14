@@ -7,16 +7,10 @@ const MARK_RATIO = 175 / 270; // larghezza / altezza di logo-mark.png (solo chia
 /**
  * Logo PIANO B.
  * - `full`: logo completo (scritta sopra + chiave), per login / schermate vuote.
- * - `inline` (default): chiave + scritta a fianco, per sidebar e header.
+ * - `inline` (default): chiave + scritta a fianco, per la barra in alto.
  * `size` = altezza in px dell'immagine.
  */
-export function Logo({
-  size = 40,
-  variant = "inline",
-}: {
-  size?: number;
-  variant?: "full" | "inline";
-}) {
+export function Logo({ size = 24, variant = "inline" }: { size?: number; variant?: "full" | "inline" }) {
   if (variant === "full") {
     return (
       <img
@@ -31,7 +25,7 @@ export function Logo({
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <span className="flex items-center gap-[9px]">
       <img
         src="/logo-mark.png"
         alt=""
@@ -40,16 +34,7 @@ export function Logo({
         style={{ height: size, width: "auto" }}
         draggable={false}
       />
-      <span
-        className="font-serif text-ink"
-        style={{
-          fontSize: Math.max(15, Math.round(size * 0.4)),
-          letterSpacing: "0.22em",
-          lineHeight: 1,
-        }}
-      >
-        PIANO.B
-      </span>
-    </div>
+      <span className="text-[17px] font-semibold leading-none tracking-[0.12em] text-ink">PIANO.B</span>
+    </span>
   );
 }

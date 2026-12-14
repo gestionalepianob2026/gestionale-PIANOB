@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { fmtQta, type ProductDTO } from "@/lib/format";
+import { fmtQta, nomeCategoria, type ProductDTO } from "@/lib/format";
 import { cercaProdotti } from "@/lib/consumi";
 import { costruisciIndice, cercaSimili } from "@/lib/somiglianza";
 import { IconSearch, IconClose } from "@/components/icons";
@@ -31,14 +31,16 @@ export function ProductPicker({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-2xl sm:rounded-2xl">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[18px] bg-white shadow-2xl sm:rounded-[18px]">
         <div className={`p-4 ${ui.testata}`}>
           <div className="flex items-center justify-between">
-            <h3 className="text-[15px] font-semibold tracking-tight text-ink">Scegli il prodotto</h3>
+            <h3 className="text-[19px] font-semibold tracking-[-0.01em]">Scegli il prodotto</h3>
             <button
+              type="button"
+              aria-label="Chiudi"
               onClick={onClose}
-              className="grid size-8 place-items-center rounded-lg bg-ink text-brand transition hover:bg-ink/90"
+              className="grid size-9 place-items-center rounded-full bg-velo text-slate transition hover:bg-velo2"
             >
               <IconClose width={17} height={17} />
             </button>
@@ -54,7 +56,7 @@ export function ProductPicker({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cerca prodotto…"
-              className={`${ui.input} pl-10 pr-3`}
+              className={`${ui.input} !pl-10`}
             />
           </div>
         </div>
@@ -63,16 +65,16 @@ export function ProductPicker({
             <button
               key={p.id}
               onClick={() => onPick(p)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-brand/15"
+              className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-accent-soft"
             >
               <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-medium">{p.prodotto}</p>
-                <p className="text-[11.5px] text-muted2">
-                  {p.categoria}
+                <p className="truncate text-[15px] font-medium">{p.prodotto}</p>
+                <p className="truncate text-[13px] text-muted">
+                  {nomeCategoria(p.categoria)}
                   {p.fornitore ? ` · ${p.fornitore}` : ""}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-brand/40 px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink">
+              <span className="shrink-0 text-[14px] font-medium tabular-nums text-muted">
                 {fmtQta(p.quantita, p.unita)}
               </span>
             </button>

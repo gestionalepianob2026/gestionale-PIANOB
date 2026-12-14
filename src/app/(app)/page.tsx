@@ -1,17 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { fmtEur, fmtNum, fmtQta, valoreRiga, isLow } from "@/lib/format";
-import {
-  IconScan,
-  IconAlert,
-  IconBox,
-  IconChevron,
-  IconClipboard,
-  IconChart,
-  IconDashboard,
-} from "@/components/icons";
-import { Card, Kpi, PageHeader, Tessera, ui } from "@/components/ui";
+import { fmtConta, fmtEur, fmtQta, valoreRiga, isLow } from "@/lib/format";
+import { IconScan, IconClipboard, IconSearch } from "@/components/icons";
+import { Kpi, PageHeader, Stato, statoArticolo, ui } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +34,7 @@ export default async function DashboardPage() {
         ivaRate: true,
         quantita: true,
         sogliaMin: true,
-      unita: true,
+        unita: true,
         fornitore: true,
       },
     }),
@@ -84,66 +76,41 @@ export default async function DashboardPage() {
     month: "long",
   });
 
+  const griglia = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 sm:grid-cols-[minmax(0,1fr)_180px_90px_120px] sm:px-6";
+
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6">
-      {/* Saluto + cerca un prodotto */}
-      <PageHeader
-        icona={<IconDashboard width={20} height={20} />}
-        occhiello={dateStr}
-        titolo={`${greeting(now)}, ${user?.name.split(" ")[0] ?? "crew"}`}
-      >
+    <div className="flex flex-col gap-6 lg:gap-8 lg:pt-3">
+      <div className="flex flex-col gap-5">
+        <PageHeader compatto occhiello={dateStr} titolo={`${greeting(now)}, ${user?.name ?? "crew"}`} />
         <form action="/inventario" method="get" className="relative">
+          <label htmlFor="cerca" className="sr-only">
+            Cerca un prodotto
+          </label>
+          <IconSearch width={18} height={18} className="pointer-events-none absolute left-[18px] top-1/2 -translate-y-1/2 text-muted2" />
           <input
+            id="cerca"
             name="q"
             type="search"
-            placeholder="Cerca un prodotto in magazzino…"
+            placeholder="Cerca un prodotto in magazzino"
             autoComplete="off"
-            className={`${ui.input} py-3.5 text-[15px]`}
+            className="min-h-[52px] w-full rounded-[14px] bg-white pl-12 pr-5 text-[17px] shadow-card outline-none placeholder:text-muted2 focus:ring-2 focus:ring-accent/60"
           />
         </form>
-      </PageHeader>
-
-      {/* Azioni rapide */}
-      <div className="grid grid-cols-2 gap-3">
-        <Link
-          href="/scansiona"
-          className="flex flex-col justify-between gap-6 rounded-2xl bg-brand p-5 text-black shadow-sm ring-1 ring-brand-dark transition hover:bg-brand-dark"
-        >
-          <span className="grid size-10 place-items-center rounded-xl bg-ink text-brand">
-            <IconScan width={21} height={21} />
-          </span>
-          <div>
-            <p className="text-[17px] font-semibold leading-tight">Scansiona bolla</p>
-            <p className="mt-0.5 text-[12.5px] text-black/60">Foto, PDF o Excel</p>
-          </div>
-        </Link>
-        <Link
-          href="/giacenza"
-          className="flex flex-col justify-between gap-6 rounded-2xl bg-ink p-5 text-white shadow-sm transition hover:bg-black/85"
-        >
-          <span className="grid size-10 place-items-center rounded-xl bg-brand text-ink">
-            <IconClipboard width={21} height={21} />
-          </span>
-          <div>
-            <p className="text-[17px] font-semibold leading-tight">Consumi</p>
-            <p className="mt-0.5 text-[12.5px] text-white/60">Scarica i prodotti usati</p>
-          </div>
-        </Link>
-        <TileLink href="/inventario" icon={<IconBox width={20} height={20} />} title="Inventario" />
-        <TileLink href="/statistiche" icon={<IconChart width={20} height={20} />} title="Controllo gestione" />
       </div>
 
-      {/* Numeri essenziali */}
-      <div className="grid grid-cols-3 gap-3">
-        <Kpi label="MAGAZZINO" value={fmtEur(vTot)} hint={`${fmtNum(products.length)} articoli`} />
+      <section aria-label="Riepilogo" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="col-span-2 grid lg:col-span-1">
+          <Kpi label="Valore magazzino" value={fmtEur(vTot)} hint={`${fmtConta(products.length)} articoli · IVA inclusa`} />
+        </div>
         <Kpi
-          label="SOTTO SCORTA"
-          value={fmtNum(low.length)}
-          hint={low.length === 0 ? "tutto ok" : "da riordinare"}
-          danger={low.length > 0}
+          label="Sotto scorta"
+          value={fmtConta(low.length)}
+          attenzione={low.length > 0}
+          hint={low.length > 0 ? "da riordinare" : "tutto a posto"}
+          href="/inventario?low=1"
         />
         <Kpi
-          label="ULTIMA BOLLA"
+          label="Ultima bolla"
           value={
             lastBolla
               ? (lastBolla.data ?? lastBolla.createdAt).toLocaleDateString("it-IT", {
@@ -153,69 +120,91 @@ export default async function DashboardPage() {
                 })
               : "—"
           }
-          hint={lastBolla?.fornitore ?? "nessuna ancora"}
+          hint={lastBolla ? (lastBolla.fornitore ?? "senza fornitore") : "nessuna ancora"}
         />
-      </div>
+      </section>
 
-      {/* Da riordinare */}
-      <Card
-        icona={<IconAlert width={15} height={15} />}
-        titolo="Da riordinare"
-        destra={
-          <Link href="/statistiche" className={ui.btnSecondario}>
-            Ordini per fornitore
+      <section aria-label="Azioni rapide" className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+        <Link
+          href="/scansiona"
+          className="flex items-center gap-[18px] rounded-[18px] bg-accent p-5 text-white shadow-[0_6px_20px_rgba(0,113,227,.25)] transition hover:-translate-y-px sm:p-6"
+        >
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-[14px] bg-white/18">
+            <IconScan width={24} height={24} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-[19px] font-semibold leading-tight">Scansiona bolla</span>
+            <span className="text-[15px] text-white/85">Foto, PDF o Excel</span>
+          </span>
+          <span aria-hidden className="text-[22px] text-white/80">›</span>
+        </Link>
+        <Link href="/giacenza" className={`${ui.card} flex items-center gap-[18px] p-5 transition hover:-translate-y-px sm:p-6`}>
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-[14px] bg-accent-soft text-accent">
+            <IconClipboard width={24} height={24} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-[19px] font-semibold leading-tight">Consumi</span>
+            <span className="text-[15px] text-muted">Scarica i prodotti usati</span>
+          </span>
+          <span aria-hidden className="text-[22px] text-[#c7c7cc]">›</span>
+        </Link>
+      </section>
+
+      <section className={ui.card} aria-labelledby="rio">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 px-5 pb-2.5 pt-4 sm:px-6">
+          <h2 id="rio" className="text-[22px] font-semibold tracking-[-0.01em]">
+            Da riordinare
+          </h2>
+          <Link href="/statistiche#ordini" className="flex min-h-11 items-center text-[15px] text-accent hover:underline">
+            Ordini consigliati ›
           </Link>
-        }
-      >
-
+        </div>
         {mostrati.length === 0 ? (
-          <p className="py-3 text-center text-[13px] text-muted2">Tutto sotto controllo 🎉</p>
+          <p className="border-t border-line2 py-10 text-center text-[15px] text-muted">Tutto sotto controllo.</p>
         ) : (
-          <ul className="-my-1 flex flex-col divide-y divide-line2">
+          <>
+            <div className={`${griglia} min-h-9 border-y border-line2 text-[13px] text-muted`}>
+              <span>Prodotto</span>
+              <span className="hidden sm:block">Fornitore</span>
+              <span className="text-right">Giacenza</span>
+              <span className="hidden sm:block">Stato</span>
+            </div>
             {mostrati.map((p) => {
-              const finito = p.quantita <= 0;
+              const st = statoArticolo(p);
               return (
-                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-medium">{p.prodotto}</p>
-                    <p className="truncate text-[11.5px] text-muted2">{p.fornitore ?? p.categoria}</p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                      finito ? "bg-danger/10 text-danger" : "bg-amber-100 text-amber-700"
-                    }`}
-                  >
-                    {finito ? "Finito" : fmtQta(p.quantita, p.unita)}
+                <Link
+                  key={p.id}
+                  href={`/inventario?q=${encodeURIComponent(p.prodotto)}`}
+                  className={`${griglia} min-h-14 border-b border-line2 py-2 text-[15px] transition last:border-0 hover:bg-[#f5f9ff]`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{p.prodotto}</span>
+                    <span className="block truncate text-[13px] text-muted sm:hidden">{p.fornitore ?? "—"}</span>
                   </span>
-                </li>
+                  <span className="hidden truncate text-muted sm:block">{p.fornitore ?? "—"}</span>
+                  <span className="text-right tabular-nums">
+                    {fmtQta(p.quantita, p.unita)}
+                    <span className="mt-0.5 block text-[13px] sm:hidden">
+                      <Stato tono={st.tono}>{st.testo}</Stato>
+                    </span>
+                  </span>
+                  <span className="hidden text-[14px] sm:block">
+                    <Stato tono={st.tono}>{st.testo}</Stato>
+                  </span>
+                </Link>
               );
             })}
-          </ul>
+            {low.length > mostrati.length && (
+              <Link
+                href="/inventario?low=1"
+                className="flex min-h-[52px] items-center justify-center border-t border-line2 text-[15px] text-accent hover:underline"
+              >
+                Vedi tutti i {fmtConta(low.length)} articoli
+              </Link>
+            )}
+          </>
         )}
-
-        {low.length > mostrati.length && (
-          <Link
-            href="/inventario?low=1"
-            className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-ink py-2.5 text-[13px] font-semibold text-brand transition hover:bg-ink/90"
-          >
-            Vedi tutti i {fmtNum(low.length)} articoli sotto scorta
-            <IconChevron width={15} height={15} />
-          </Link>
-        )}
-      </Card>
+      </section>
     </div>
-  );
-}
-
-function TileLink({ href, icon, title }: { href: string; icon: React.ReactNode; title: string }) {
-  return (
-    <Link
-      href={href}
-      className={`${ui.card} flex items-center gap-3 p-4 transition hover:border-ink/25`}
-    >
-      <Tessera grande>{icon}</Tessera>
-      <p className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{title}</p>
-      <IconChevron width={17} height={17} className="shrink-0 text-muted2" />
-    </Link>
   );
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/AppShell";
 
 export default async function AppLayout({
@@ -9,5 +10,13 @@ export default async function AppLayout({
 }) {
   const user = await getSession();
   if (!user) redirect("/login");
-  return <AppShell user={user}>{children}</AppShell>;
+  // Solo per il contatore "sotto scorta" (campanella e menu): stessa regola di isLow.
+  const sottoScorta = await prisma.product
+    .count({ where: { quantita: { lte: prisma.product.fields.sogliaMin } } })
+    .catch(() => 0);
+  return (
+    <AppShell user={user} sottoScorta={sottoScorta}>
+      {children}
+    </AppShell>
+  );
 }

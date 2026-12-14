@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { fmtEur, fmtNum, prezzoLordo, valoreRiga, isLow, type ProductDTO } from "@/lib/format";
-import { IconBox, IconClose, IconSearch } from "@/components/icons";
-import { Tessera, ui } from "@/components/ui";
+import { fmtConta, fmtEur, fmtNum, nomeCategoria, prezzoLordo, valoreRiga, isLow, type ProductDTO } from "@/lib/format";
+import { IconClose, IconSearch } from "@/components/icons";
+import { ui } from "@/components/ui";
 
 // Tabella a tutto schermo in stile foglio Excel: tutte le colonne, griglia,
 // intestazione fissa, prima colonna fissa. Mostra tutte le righe filtrate.
@@ -36,93 +36,64 @@ export function TabellaSchermoIntero({
   }, [onClose]);
 
   const totale = rows.reduce((s, p) => s + valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita), 0);
-  const th =
-    "sticky top-0 z-20 border border-brand-dark/30 bg-brand px-3 py-2 text-left text-[12px] font-semibold tracking-wide text-ink whitespace-nowrap";
-  const td = "border border-line px-3 py-1.5 align-top";
-
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
-      <div className={`flex flex-wrap items-center gap-3 px-4 py-3 ${ui.testata}`}>
-        <Tessera grande>
-          <IconBox width={20} height={20} />
-        </Tessera>
-        <h2 className="text-[20px] font-semibold tracking-tight">Inventario</h2>
-        <span className="text-[13px] tabular-nums text-slate">
-          {rows.length} articoli · {fmtEur(totale)} valore
+      <div className={`flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6 ${ui.testata}`}>
+        <h2 className="text-[22px] font-semibold tracking-[-0.02em]">Inventario</h2>
+        <span className="text-[14px] tabular-nums text-muted">
+          {fmtConta(rows.length)} articoli · {fmtEur(totale)} IVA inclusa
         </span>
         <div className="relative ml-auto w-full max-w-md">
-          <IconSearch
-            width={16}
-            height={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted2"
-          />
+          <IconSearch width={15} height={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input
             value={search}
             onChange={(e) => onSearch(e.target.value)}
+            aria-label="Cerca nel magazzino"
             placeholder="Cerca prodotto, fornitore…"
-            className={`${ui.input} py-2 pl-9 pr-3`}
+            className={ui.cerca}
           />
         </div>
-        <button
-          onClick={onClose}
-          className={`${ui.btnPrimario} py-2`}
-        >
+        <button type="button" onClick={onClose} className={ui.btnSecondario}>
           <IconClose width={16} height={16} /> Chiudi
         </button>
       </div>
 
-      <div className="border-b border-line px-4 py-2.5">{filtro}</div>
+      <div className="border-b border-line bg-fondo px-4 py-2.5 sm:px-6">{filtro}</div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[1100px] border-collapse text-[13px]">
+        <table className="foglio min-w-[1100px]">
           <thead>
             <tr>
-              <th className={`${th} left-0 z-30 min-w-[320px]`}>PRODOTTO</th>
-              <th className={th}>CATEGORIA</th>
-              <th className={th}>SOTTOCATEGORIA</th>
-              <th className={th}>ZONA</th>
-              <th className={th}>FORNITORE</th>
-              <th className={`${th} text-right`}>NETTO</th>
-              <th className={`${th} text-right`}>IVA</th>
-              <th className={`${th} text-right`}>PREZZO IVATO</th>
-              <th className={`${th} text-right`}>Q.TÀ</th>
-              <th className={`${th} text-right`}>TOTALE</th>
+              <th scope="col" className="left-0 !z-[3] min-w-[320px]">Prodotto</th>
+              <th scope="col">Categoria</th>
+              <th scope="col">Sottocategoria</th>
+              <th scope="col">Zona</th>
+              <th scope="col">Fornitore</th>
+              <th scope="col" className="dx">Prezzo netto</th>
+              <th scope="col" className="dx">IVA</th>
+              <th scope="col" className="dx">Prezzo ivato</th>
+              <th scope="col" className="dx">Giacenza</th>
+              <th scope="col" className="dx">Valore</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((p, i) => {
-              const low = isLow(p);
-              return (
-                <tr
-                  key={p.id}
-                  onClick={() => onSelect(p.id)}
-                  className={`cursor-pointer hover:bg-brand/15 ${i % 2 ? "bg-line2" : "bg-white"}`}
-                >
-                  <td className={`${td} sticky left-0 z-10 min-w-[320px] bg-inherit font-medium`}>
-                    {p.prodotto}
-                  </td>
-                  <td className={`${td} whitespace-nowrap`}>{p.categoria}</td>
-                  <td className={`${td} whitespace-nowrap`}>{p.tipologia ?? ""}</td>
-                  <td className={`${td} whitespace-nowrap`}>{p.zona ?? ""}</td>
-                  <td className={`${td} min-w-[160px]`}>{p.fornitore ?? ""}</td>
-                  <td className={`${td} text-right tabular-nums`}>{fmtEur(p.prezzoUnit)}</td>
-                  <td className={`${td} text-right tabular-nums`}>{fmtNum(p.ivaRate)}%</td>
-                  <td className={`${td} text-right tabular-nums`}>
-                    {fmtEur(prezzoLordo(p.prezzoUnit, p.ivaRate))}
-                  </td>
-                  <td
-                    className={`${td} text-right font-semibold tabular-nums ${
-                      low ? "bg-danger/10 text-danger" : ""
-                    }`}
-                  >
-                    {fmtNum(p.quantita)}{p.unita ? ` ${p.unita}` : ""}
-                  </td>
-                  <td className={`${td} text-right font-semibold tabular-nums`}>
-                    {fmtEur(valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita))}
-                  </td>
-                </tr>
-              );
-            })}
+            {rows.map((p) => (
+              <tr key={p.id} onClick={() => onSelect(p.id)}>
+                <th scope="row" className="sticky left-0 z-[1] min-w-[320px]">{p.prodotto}</th>
+                <td>{nomeCategoria(p.categoria)}</td>
+                <td className="text-muted">{p.tipologia ?? ""}</td>
+                <td className="text-muted">{p.zona ?? ""}</td>
+                <td>{p.fornitore ?? ""}</td>
+                <td className="dx">{fmtEur(p.prezzoUnit)}</td>
+                <td className="dx text-muted">{fmtNum(p.ivaRate)}%</td>
+                <td className="dx">{fmtEur(prezzoLordo(p.prezzoUnit, p.ivaRate))}</td>
+                <td className={`dx ${p.quantita <= 0 ? "font-semibold text-danger" : isLow(p) ? "font-semibold text-warn" : ""}`}>
+                  {fmtNum(p.quantita)}
+                  {p.unita ? ` ${p.unita}` : ""}
+                </td>
+                <td className="dx">{fmtEur(valoreRiga(p.prezzoUnit, p.ivaRate, p.quantita))}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         {rows.length === 0 && (
