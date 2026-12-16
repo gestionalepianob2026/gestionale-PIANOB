@@ -9,7 +9,8 @@ import {
   type PeriodoKey,
   type RigaOrdine,
 } from "@/lib/statistiche";
-import { IconAlert, IconDownload, IconMessaggio, IconTrend } from "@/components/icons";
+import { IconAlert, IconMessaggio, IconTrend } from "@/components/icons";
+import { ScaricaLink } from "@/components/ScaricaLink";
 import { Card, PageHeader, ui } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -104,14 +105,16 @@ export default async function StatistichePage({
                 </Link>
               ))}
             </nav>
-            <a
+            <ScaricaLink
+              key={periodo}
               href={`/api/statistiche/export?p=${periodo}`}
-              download
+              icona
+              compatto
               className={ui.btnSecondario}
               title="Un file CSV con tutte le statistiche del periodo scelto: articoli, categorie, fornitori, andamento, riordino, bolle, movimenti, bot Telegram…"
             >
-              <IconDownload width={16} height={16} /> Esporta CSV
-            </a>
+              Esporta CSV
+            </ScaricaLink>
           </>
         }
       />
@@ -262,7 +265,7 @@ export default async function StatistichePage({
         </section>
 
       {/* DA FARE: ordini per fornitore */}
-      <div id="ordini" className="scroll-mt-20">
+      <div id="ordini" className="scroll-mt-[calc(var(--testata)+16px)]">
       <Section
         title="Da ordinare"
         right={

@@ -85,7 +85,7 @@ export type BollaRecente = {
 const fmtGiorno = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "long" });
 
 const inputCls =
-  "min-h-10 w-full min-w-0 rounded-[10px] border-0 bg-fondo px-3 py-2 text-[15px] text-ink outline-none transition placeholder:text-muted2 focus:ring-2 focus:ring-accent/60 tabular-nums";
+  "min-h-10 w-full min-w-0 rounded-[10px] border-0 bg-fondo px-3 py-2 text-[16px] lg:text-[15px] text-ink outline-none transition placeholder:text-muted2 focus:ring-2 focus:ring-accent/60 tabular-nums";
 
 const avvisoWarn = ui.avviso;
 const avvisoErrore = `flex items-start gap-2 ${ui.errore}`;
@@ -949,7 +949,7 @@ export function ScanClient({
       )}
 
       {toast && (
-        <div className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-medium text-white shadow-xl lg:bottom-8" role="status">
+        <div className="fixed bottom-[calc(var(--barra)+16px)] left-1/2 w-max max-w-[calc(100vw-32px)] z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-medium text-white shadow-xl lg:bottom-8" role="status">
           <IconCheck width={16} height={16} className="text-white" />
           {toast}
         </div>

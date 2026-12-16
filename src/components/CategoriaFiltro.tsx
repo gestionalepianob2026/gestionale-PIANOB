@@ -58,7 +58,7 @@ export function CategoriaFiltro({
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-1.5">
-      <div role="group" aria-label="Categorie" className={`flex max-w-full overflow-x-auto ${foglio ? "gap-0.5" : "gap-2 p-px"}`}>
+      <div role="group" aria-label="Categorie" className={`striscia flex max-w-full ${foglio ? "gap-0.5" : "gap-2 p-px"}`}>
         <Pill foglio={foglio} active={!cat} onClick={() => onChange(null, null)} n={products.length}>
           Tutti
         </Pill>
@@ -79,7 +79,7 @@ export function CategoriaFiltro({
         <div
           role="group"
           aria-label="Sottocategorie"
-          className={`flex max-w-full overflow-x-auto ${foglio ? "gap-0.5 border-t border-line pt-1.5" : "gap-2 p-px"}`}
+          className={`striscia flex max-w-full ${foglio ? "gap-0.5 border-t border-line pt-1.5" : "gap-2 p-px"}`}
         >
           <Pill small foglio={foglio} active={!sub} onClick={() => onChange(cat, null)}>
             Tutti i {cat.toLowerCase()}

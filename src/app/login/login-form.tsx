@@ -51,7 +51,7 @@ export function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-fondo px-4 py-10">
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-10">
       <div className={`${ui.card} w-full max-w-[400px]`}>
         <div className="flex flex-col items-center px-6 pt-9 text-center">
           <Logo variant="full" size={120} />
@@ -66,7 +66,10 @@ export function LoginForm() {
             <span className={ui.etichetta}>Email</span>
             <input
               type="email"
-              autoComplete="email"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}

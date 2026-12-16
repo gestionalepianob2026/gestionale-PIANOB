@@ -14,8 +14,9 @@ import {
   valoreRiga,
   type ProductDTO,
 } from "@/lib/format";
-import { IconSearch, IconPlus, IconClose, IconDownload, IconExpand, IconColonne, IconOrdina } from "@/components/icons";
+import { IconSearch, IconPlus, IconClose, IconExpand, IconColonne, IconOrdina } from "@/components/icons";
 import { PageHeader, Stato, statoArticolo, ui } from "@/components/ui";
+import { ScaricaLink } from "@/components/ScaricaLink";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
 import { ProductDrawer, type Suggerimenti } from "./product-drawer";
 import { ORDINE_CATEGORIE } from "@/lib/categorie";
@@ -110,6 +111,14 @@ export function InventarioClient({
     setPrevParam(paramKey);
     setSearch(params.get("q") ?? "");
     setStato(params.get("low") === "1" ? "low" : "tutti");
+  }
+
+  // Dati riletti dal server (tornando nell'app dopo un po'). Con una scheda aperta
+  // si lasciano stare: la modifica in corso si confronta con i valori di partenza.
+  const [visti, setVisti] = useState(initialProducts);
+  if (visti !== initialProducts) {
+    setVisti(initialProducts);
+    if (!aperto) setProducts(initialProducts);
   }
 
   // Si mostrano sempre tutti gli articoli: la ricerca "differita" lascia fluida
@@ -218,25 +227,29 @@ export function InventarioClient({
             <button type="button" onClick={() => setFullscreen(true)} className={`${ui.btnSecondario} max-md:!hidden`}>
               <IconExpand width={16} height={16} /> Schermo intero
             </button>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
-            <a href="/api/products/export" className={ui.btnSecondario}>
-              <IconDownload width={16} height={16} /> Esporta CSV
-            </a>
-            <Link href="/aggiungi" className={ui.btnPrimario}>
+            <ScaricaLink href="/api/products/export" className={ui.btnSecondario} icona compatto>
+              Esporta CSV
+            </ScaricaLink>
+            {/* sul telefono c'è il "+" nella barra in basso */}
+            <Link href="/aggiungi" className={`${ui.btnPrimario} max-lg:!hidden`}>
               <IconPlus width={16} height={16} strokeWidth={2.2} /> Nuovo articolo
             </Link>
           </>
         }
       />
 
-      {/* Ricerca e filtri */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-auto sm:max-w-[420px] sm:flex-[1_1_280px]">
+      {/* Ricerca e filtri. Sul telefono la ricerca resta agganciata in alto e i
+          filtri scorrono di lato su una riga sola. */}
+      <div className="contents md:flex md:flex-wrap md:items-center md:gap-2">
+        <div className="relative w-full max-md:sticky max-md:top-[calc(var(--testata)+8px)] max-md:z-20 max-md:before:absolute max-md:before:-inset-x-4 max-md:before:-inset-y-2 max-md:before:-z-10 max-md:before:bg-fondo max-md:before:content-[''] md:w-auto md:max-w-[420px] md:flex-[1_1_280px]">
           <IconSearch width={15} height={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Cerca nel magazzino"
+            enterKeyHint="search"
+            autoCorrect="off"
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             placeholder="Cerca prodotto, fornitore, zona…"
             className={ui.cerca}
           />
@@ -251,6 +264,7 @@ export function InventarioClient({
             </button>
           )}
         </div>
+        <div className="striscia -mx-4 flex items-center gap-2 px-4 py-px sm:-mx-6 sm:px-6 md:contents">
         <PillSelect
           etichetta="Fornitore"
           valore={fornitore === "" ? "Tutti" : fornitore === SENZA_FORNITORE ? "Senza" : fornitore}
@@ -335,6 +349,7 @@ export function InventarioClient({
             </option>
           ))}
         </PillSelect>
+        </div>
       </div>
 
       {/* Foglio articoli (computer e tablet) */}
@@ -428,7 +443,7 @@ export function InventarioClient({
 }
 
 const pillola =
-  "relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[14px] font-medium text-ink shadow-[0_0_0_1px_#e8e8ed] transition hover:bg-[#fafafc]";
+  "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 text-[14px] font-medium text-ink shadow-[0_0_0_1px_#e8e8ed] transition hover:bg-[#fafafc]";
 
 const coloreQta = (p: ProductDTO) => (p.quantita <= 0 ? "text-danger" : isLow(p) ? "text-warn" : "text-ink");
 
@@ -460,7 +475,7 @@ function PillSelect({
         aria-label={etichetta}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 w-full cursor-pointer opacity-0"
+        className="absolute inset-0 w-full cursor-pointer text-[16px] opacity-0"
       >
         {children}
       </select>

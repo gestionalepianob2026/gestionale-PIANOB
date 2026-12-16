@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { IconDownload, IconInvia, IconSpinner } from "@/components/icons";
+import { ScaricaLink } from "@/components/ScaricaLink";
 import { Gruppo as Sezione, Interruttore, ui } from "@/components/ui";
 
 type Gruppo = {
@@ -303,28 +304,21 @@ export function ImpostazioniClient({
                 Inventario completo
                 <span className={sotto}>Tutti gli articoli con prezzi, giacenze e valore</span>
               </span>
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina */}
-              <a href="/api/products/export" className={btnP}>
-                Scarica
-              </a>
+              <ScaricaLink href="/api/products/export" className={btnP}>Scarica</ScaricaLink>
             </div>
             <div className={riga}>
               <span>
                 Controllo gestione, ultimi 30 giorni
                 <span className={sotto}>Consumi, acquisti, fornitori, riordino e movimenti</span>
               </span>
-              <a href="/api/statistiche/export?p=30" download className={btnP}>
-                Scarica
-              </a>
+              <ScaricaLink href="/api/statistiche/export?p=30" className={btnP}>Scarica</ScaricaLink>
             </div>
             <div className={riga}>
               <span>
                 Controllo gestione, tutto lo storico
                 <span className={sotto}>Gli stessi dati dall&apos;inizio a oggi</span>
               </span>
-              <a href="/api/statistiche/export?p=tutto" download className={btnP}>
-                Scarica
-              </a>
+              <ScaricaLink href="/api/statistiche/export?p=tutto" className={btnP}>Scarica</ScaricaLink>
             </div>
           </Sezione>
         </div>

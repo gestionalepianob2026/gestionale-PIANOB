@@ -9,10 +9,10 @@ import {
   IconArrowDown,
   IconCheck,
   IconSpinner,
-  IconDownload,
-} from "@/components/icons";
+  } from "@/components/icons";
 import { PageHeader, ui } from "@/components/ui";
 import { MessaggioTab, type MessaggioTelegram } from "./messaggio-tab";
+import { ScaricaLink } from "@/components/ScaricaLink";
 import { CategoriaFiltro, matchCategoria } from "@/components/CategoriaFiltro";
 
 type Tipo = "CARICO" | "SCARICO";
@@ -50,6 +50,13 @@ export function GiacenzaClient({
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // dati riletti dal server (tornando nell'app dopo un po')
+  const [visti, setVisti] = useState(initialProducts);
+  if (visti !== initialProducts) {
+    setVisti(initialProducts);
+    setProducts(initialProducts);
+  }
 
   const byId = useMemo(
     () => new Map(products.map((p) => [p.id, p])),
@@ -151,15 +158,15 @@ export function GiacenzaClient({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={`flex flex-col gap-6 ${mode === "MANUALE" && nDraft > 0 ? "max-lg:pb-16" : ""}`}>
       <PageHeader
         titolo="Consumi"
         sottotitolo="Togli i prodotti usati nel turno, oppure incolla il messaggio dei ragazzi e lo scarico si prepara da solo."
         azioni={
-          // eslint-disable-next-line @next/next/no-html-link-for-pages -- endpoint di download, non una pagina
-          <a href="/api/products/export" className={ui.btnSecondario}>
-            <IconDownload width={16} height={16} /> Esporta CSV
-          </a>
+          // sul telefono lo stesso file si scarica dall'Inventario
+          <ScaricaLink href="/api/products/export" className={`${ui.btnSecondario} max-md:!hidden`} icona>
+            Esporta CSV
+          </ScaricaLink>
         }
       />
 
@@ -327,7 +334,7 @@ export function GiacenzaClient({
 
       {/* Barra di salvataggio su telefono */}
       {mode === "MANUALE" && nDraft > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 pl-4 pr-[84px] lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(var(--barra)+12px)] z-20 px-4 lg:hidden">
           <button type="button" onClick={submit} disabled={saving} className={`${ui.btnPrimario} !min-h-14 w-full shadow-[0_8px_24px_rgba(0,113,227,.35)]`}>
             {saving && <IconSpinner width={17} height={17} />}
             Salva giacenze ({nDraft})
@@ -337,7 +344,7 @@ export function GiacenzaClient({
 
       {/* Toast esito */}
       {toast && (
-        <div className="fixed inset-x-0 bottom-[calc(144px+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6">
+        <div className="fixed inset-x-0 bottom-[calc(var(--barra)+80px)] z-50 flex justify-center px-4 lg:bottom-6">
           <div className="flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-[14px] font-medium text-white shadow-xl" role="status">
             <IconCheck width={16} height={16} />
             {toast}

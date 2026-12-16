@@ -80,10 +80,10 @@ export function ProfileModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
       <div
-        className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+        className="anim-velo absolute inset-0 bg-black/30 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-t-[18px] bg-white shadow-2xl sm:rounded-[18px]">
+      <div className="anim-sale relative flex max-h-[90dvh] overscroll-contain pb-[env(safe-area-inset-bottom)] sm:pb-0 w-full max-w-md flex-col overflow-y-auto rounded-t-[18px] bg-white shadow-2xl sm:rounded-[18px]">
         <div className={`flex items-center justify-between gap-3 px-5 py-4 ${ui.testata}`}>
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73] text-[17px] font-semibold text-white">

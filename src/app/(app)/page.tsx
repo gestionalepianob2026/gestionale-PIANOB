@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -82,7 +83,7 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-6 lg:gap-8 lg:pt-3">
       <div className="flex flex-col gap-5">
         <PageHeader compatto occhiello={dateStr} titolo={`${greeting(now)}, ${user?.name ?? "crew"}`} />
-        <form action="/inventario" method="get" className="relative">
+        <Form action="/inventario" className="relative">
           <label htmlFor="cerca" className="sr-only">
             Cerca un prodotto
           </label>
@@ -91,11 +92,12 @@ export default async function DashboardPage() {
             id="cerca"
             name="q"
             type="search"
+            enterKeyHint="search"
             placeholder="Cerca un prodotto in magazzino"
             autoComplete="off"
             className="min-h-[52px] w-full rounded-[14px] bg-white pl-12 pr-5 text-[17px] shadow-card outline-none placeholder:text-muted2 focus:ring-2 focus:ring-accent/60"
           />
-        </form>
+        </Form>
       </div>
 
       <section aria-label="Riepilogo" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">

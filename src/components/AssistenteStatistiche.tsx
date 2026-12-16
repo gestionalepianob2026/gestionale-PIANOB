@@ -1,5 +1,6 @@
 "use client";
 
+import { consegnaFile } from "@/lib/scarica";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowUp, IconDownload, IconSpinner, IconDoc } from "@/components/icons";
 import { ui } from "@/components/ui";
@@ -31,14 +32,7 @@ function scaricaCsvCompleto(r: Risposta) {
 }
 
 function salva(blob: Blob, nome: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  void consegnaFile(new File([blob], nome, { type: blob.type }));
 }
 
 export default function AssistenteStatistiche() {
@@ -139,7 +133,7 @@ export default function AssistenteStatistiche() {
           rows={1}
           aria-label="Domanda"
           placeholder={messaggi.length ? "Chiedi altro, o modifica il report…" : "Quali vini abbiamo consumato di più?"}
-          className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-[9px] text-[15px] leading-[22px] outline-none placeholder:text-muted"
+          className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-[9px] text-[16px] lg:text-[15px] leading-[22px] outline-none placeholder:text-muted"
           disabled={inCorso}
         />
         <button

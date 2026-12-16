@@ -32,6 +32,62 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:root {
+  /* spazio sotto le icone della barra in basso (barretta Home dell'iPhone) */
+  --sotto: max(0px, env(safe-area-inset-bottom) - 8px);
+  --barra: calc(56px + var(--sotto));
+  --testata: calc(56px + env(safe-area-inset-top));
+}
+
+/* Come in un'app: niente doppio tocco per ingrandire, niente menu tenendo premuto */
+a,
+button,
+select,
+label,
+summary {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  a,
+  button,
+  nav,
+  summary {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Strisce che scorrono di lato senza barra di scorrimento */
+.striscia {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.striscia::-webkit-scrollbar {
+  display: none;
+}
+
+/* Comparsa di fogli e schede */
+@keyframes velo {
+  from { opacity: 0; }
+}
+@keyframes sale {
+  from { transform: translateY(100%); }
+}
+@keyframes entra {
+  from { transform: translateX(100%); }
+}
+.anim-velo { animation: velo 0.2s ease-out; }
+.anim-sale { animation: sale 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+.anim-entra { animation: entra 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+@media (min-width: 640px) {
+  .anim-sale { animation: velo 0.2s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-velo, .anim-sale, .anim-entra { animation: none; }
+}
+
 html {
   color-scheme: light;
 }

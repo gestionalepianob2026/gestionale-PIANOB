@@ -31,8 +31,8 @@ export function ProductPicker({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[18px] bg-white shadow-2xl sm:rounded-[18px]">
+      <div className="anim-velo absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="anim-sale relative flex h-[calc(100dvh-env(safe-area-inset-top)-12px)] w-full sm:h-auto sm:max-h-[80vh] max-w-lg flex-col overflow-hidden rounded-t-[18px] bg-white shadow-2xl sm:rounded-[18px]">
         <div className={`p-4 ${ui.testata}`}>
           <div className="flex items-center justify-between">
             <h3 className="text-[19px] font-semibold tracking-[-0.01em]">Scegli il prodotto</h3>
@@ -60,7 +60,7 @@ export function ProductPicker({
             />
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-2 max-sm:pb-[45vh]">
           {filtered.map((p) => (
             <button
               key={p.id}

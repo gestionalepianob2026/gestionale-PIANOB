@@ -18,15 +18,15 @@ export const ui = {
     "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-velo px-[18px] text-[14px] font-medium text-danger transition hover:bg-velo2 disabled:opacity-40",
   btnPiccolo: "!min-h-9 !px-3.5 !text-[13.5px]",
   input:
-    "w-full rounded-xl border-0 bg-fondo px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-muted2 focus:ring-2 focus:ring-accent/60",
+    "w-full rounded-xl border-0 bg-fondo px-3.5 py-2.5 text-[16px] text-ink outline-none lg:text-[15px] transition placeholder:text-muted2 focus:ring-2 focus:ring-accent/60",
   cerca:
-    "min-h-11 w-full rounded-full border-0 bg-white pl-[38px] pr-10 text-[14px] text-ink shadow-[0_0_0_1px_#e8e8ed] outline-none transition placeholder:text-muted2 focus:shadow-[0_0_0_2px_#0071e3]",
+    "min-h-11 w-full rounded-full border-0 bg-white pl-[38px] pr-10 text-[16px] text-ink lg:text-[14px] shadow-[0_0_0_1px_#e8e8ed] outline-none transition placeholder:text-muted2 focus:shadow-[0_0_0_2px_#0071e3]",
   etichetta: "text-[13px] text-muted",
   cap: "text-[13px] uppercase tracking-[.02em] text-muted",
-  segmenti: "flex max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-velo p-0.5",
-  segmento: "grid min-h-8 place-items-center whitespace-nowrap rounded-[7px] px-3.5 text-[13px] font-medium text-ink transition",
+  segmenti: "striscia flex max-w-full gap-0.5 rounded-[9px] bg-velo p-0.5",
+  segmento: "grid min-h-9 lg:min-h-8 place-items-center whitespace-nowrap rounded-[7px] px-3.5 text-[13px] font-medium text-ink transition",
   segmentoAttivo:
-    "grid min-h-8 place-items-center whitespace-nowrap rounded-[7px] bg-white px-3.5 text-[13px] font-semibold text-ink shadow-seg",
+    "grid min-h-9 lg:min-h-8 place-items-center whitespace-nowrap rounded-[7px] bg-white px-3.5 text-[13px] font-semibold text-ink shadow-seg",
   riga: "flex items-center justify-between gap-4 border-b border-line2 last:border-0",
   errore: "rounded-xl bg-danger/8 px-4 py-3 text-[14px] font-medium text-danger",
   successo: "rounded-xl bg-okbg px-4 py-3 text-[14px] font-medium text-ok",
@@ -60,7 +60,7 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 max-w-[680px] flex-col gap-1.5 sm:gap-2">
+      <div className="flex min-w-0 max-w-[680px] flex-col max-sm:flex-[1_1_200px] gap-1.5 sm:gap-2">
         {occhiello && <p className="text-[15px] text-muted first-letter:uppercase">{occhiello}</p>}
         <h1
           className={`font-semibold leading-[1.08] tracking-[-0.025em] text-ink ${
@@ -98,7 +98,7 @@ export function Card({
     <section className={`${ui.card} ${className}`}>
       {(titolo || destra) && (
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 sm:px-6">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_240px]">
             <h2 className="text-[19px] font-semibold tracking-[-0.01em] text-ink">{titolo}</h2>
             {sottotitolo && <p className="mt-1 text-[14px] leading-snug text-muted">{sottotitolo}</p>}
           </div>

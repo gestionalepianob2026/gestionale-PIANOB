@@ -1,5 +1,6 @@
 "use client";
 
+import Form from "next/form";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,9 +16,9 @@ import {
   IconSettings,
   IconSearch,
   IconBell,
-  IconMenu,
   IconHome,
   IconUser,
+  IconClose,
   IconChevron,
 } from "@/components/icons";
 import { ui } from "@/components/ui";
@@ -79,6 +80,9 @@ function fmtBadge(n: number) {
   return n > 99 ? "99+" : String(n);
 }
 
+const voceFoglio =
+  "flex min-h-[54px] w-full items-center gap-3.5 border-t border-line2 px-5 text-left text-[16px] font-medium active:bg-fondo";
+
 export function AppShell({
   user,
   sottoScorta = 0,
@@ -127,6 +131,28 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Nell'app installata non c'è il tasto "ricarica": tornandoci dopo qualche
+  // minuto si rileggono i dati (non con una scheda aperta, per non disturbarla).
+  useEffect(() => {
+    let via = 0;
+    function onVisibile() {
+      if (document.visibilityState === "hidden") via = Date.now();
+      else if (via && Date.now() - via > 2 * 60_000 && !document.querySelector("[role=dialog]")) router.refresh();
+    }
+    document.addEventListener("visibilitychange", onVisibile);
+    return () => document.removeEventListener("visibilitychange", onVisibile);
+  }, [router]);
+
+  // con un foglio aperto la pagina sotto resta ferma
+  useEffect(() => {
+    if (!foglio) return;
+    const prima = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prima;
+    };
+  }, [foglio]);
+
   async function logout() {
     setLoggingOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
@@ -134,15 +160,44 @@ export function AppShell({
     router.refresh();
   }
 
-  const icCls = "relative grid size-9 shrink-0 place-items-center rounded-full text-slate transition hover:bg-black/5 hover:text-ink";
+  const icCls = "relative grid size-11 shrink-0 lg:size-9 place-items-center rounded-full text-slate transition hover:bg-black/5 hover:text-ink";
   const avatarCls =
     "grid shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73] font-semibold text-white";
   const larghezza = LARGHEZZE["/" + (pathname.split("/")[1] ?? "")] ?? "max-w-[1080px]";
 
+  const tab = (item: Voce) => {
+    const active = isActive(item.href, item.exact);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        onClick={(e) => {
+          // come nelle app: toccando la voce già aperta si torna in cima
+          if (pathname !== item.href) return;
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        className={`relative flex flex-col items-center justify-center gap-[3px] text-[11px] transition active:opacity-60 ${
+          active ? "font-semibold text-accent" : "font-medium text-muted"
+        }`}
+      >
+        <Icon width={23} height={23} strokeWidth={active ? 2.2 : 1.8} />
+        {item.label}
+        {item.badge && sottoScorta > 0 && (
+          <span className="absolute left-1/2 top-1 ml-1.5 rounded-full bg-danger-dot px-1 text-[10px] font-bold leading-[15px] text-white">
+            {fmtBadge(sottoScorta)}
+          </span>
+        )}
+      </Link>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-fondo text-ink">
+    <div className="min-h-dvh bg-fondo text-ink">
       {/* ───────── Barra in alto ───────── */}
-      <header className="sticky top-0 z-30 border-b border-black/8 bg-[rgba(251,251,253,.8)] backdrop-blur-xl backdrop-saturate-[1.8]">
+      <header className="sticky top-0 z-30 border-b border-black/8 bg-[rgba(251,251,253,.8)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-[1.8]">
         <div className="mx-auto flex min-h-[56px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:min-h-[60px]">
           <Link href="/" aria-label="PIANO.B, vai alla Dashboard">
             <Logo size={24} />
@@ -179,7 +234,7 @@ export function AppShell({
               className={icCls}
             >
               <IconBell width={18} height={18} />
-              {sottoScorta > 0 && <span className="absolute right-2 top-2 size-[7px] rounded-full bg-danger-dot ring-2 ring-[#fbfbfd]" />}
+              {sottoScorta > 0 && <span className="absolute right-3 top-3 size-[7px] lg:right-2 lg:top-2 rounded-full bg-danger-dot ring-2 ring-[#fbfbfd]" />}
             </Link>
             {me.role === "ADMIN" && (
               <Link
@@ -191,6 +246,14 @@ export function AppShell({
                 <IconSettings width={18} height={18} />
               </Link>
             )}
+            <button
+              type="button"
+              aria-label="Profilo e altro"
+              onClick={() => setFoglio("altro")}
+              className="-mr-1.5 grid size-11 place-items-center lg:hidden"
+            >
+              <span className={`${avatarCls} size-8 text-[13px]`}>{initials(me.name).slice(0, 1)}</span>
+            </button>
             <div className="relative ml-1 hidden lg:block">
               <button
                 type="button"
@@ -239,9 +302,9 @@ export function AppShell({
         </div>
 
         {cercaAperta && (
-          <form
+          <Form
             action="/inventario"
-            method="get"
+            onSubmit={() => setCercaAperta(false)}
             className="mx-auto flex max-w-[680px] items-center gap-2 px-4 pb-3 sm:px-6"
           >
             <label className="relative flex-1">
@@ -252,6 +315,7 @@ export function AppShell({
                 autoFocus
                 name="q"
                 type="search"
+                enterKeyHint="search"
                 autoComplete="off"
                 placeholder="Cerca prodotti, fornitori, zone…"
                 className={ui.cerca}
@@ -260,122 +324,102 @@ export function AppShell({
             <button type="button" onClick={() => setCercaAperta(false)} className="min-h-11 px-2 text-[15px] text-accent">
               Annulla
             </button>
-          </form>
+          </Form>
         )}
       </header>
 
       {/* ───────── Contenuto ───────── */}
-      <main className={`mx-auto px-4 pb-36 pt-6 sm:px-6 lg:pb-14 lg:pt-9 ${larghezza}`}>{children}</main>
+      <main className={`mx-auto pb-[calc(var(--barra)+32px)] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pt-5 sm:px-6 lg:pb-14 lg:pt-9 ${larghezza}`}>{children}</main>
 
-      {/* ───────── Pulsante "+" mobile ───────── */}
-      <button
-        onClick={() => setFoglio(foglio === "azioni" ? null : "azioni")}
-        aria-label="Nuova operazione"
-        className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(0,113,227,.35)] transition lg:hidden ${
-          foglio === "azioni" ? "rotate-45" : ""
-        }`}
+      {/* ───────── Barra in basso (telefono) ───────── */}
+      <nav
+        aria-label="Navigazione"
+        className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--barra)] grid-cols-5 border-t border-black/8 bg-[rgba(251,251,253,.92)] pb-[var(--sotto)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-xl lg:hidden"
       >
-        <IconPlus width={24} height={24} />
-      </button>
-
-      {/* ───────── Barra in basso mobile ───────── */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-black/8 bg-[rgba(251,251,253,.9)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-        {MOBILE.map((item) => {
-          const active = isActive(item.href, item.exact);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[10.5px] ${
-                active ? "font-semibold text-accent" : "font-medium text-muted2"
-              }`}
-            >
-              <Icon width={21} height={21} strokeWidth={active ? 2.2 : 1.8} />
-              {item.label}
-              {item.badge && sottoScorta > 0 && (
-                <span className="absolute left-1/2 top-1 ml-1.5 rounded-full bg-danger-dot px-1 text-[9.5px] font-bold leading-[15px] text-white">
-                  {fmtBadge(sottoScorta)}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-        <button
-          onClick={() => setFoglio(foglio === "altro" ? null : "altro")}
-          className={`flex flex-col items-center gap-1 pb-2 pt-2.5 text-[10.5px] ${
-            foglio === "altro" ? "font-semibold text-accent" : "font-medium text-muted2"
-          }`}
-        >
-          <IconMenu width={21} height={21} />
-          Altro
+        {MOBILE.slice(0, 2).map(tab)}
+        <button type="button" onClick={() => setFoglio("azioni")} aria-label="Nuova operazione" className="grid place-items-center">
+          <span className="grid size-11 place-items-center rounded-full bg-accent text-white transition active:scale-90">
+            <IconPlus width={22} height={22} strokeWidth={2.2} />
+          </span>
         </button>
+        {MOBILE.slice(2).map(tab)}
       </nav>
 
-      {/* ───────── Fogli mobili (azioni rapide / altro) ───────── */}
+      {/* ───────── Fogli dal basso (nuova operazione / profilo e altro) ───────── */}
       {foglio && (
-        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setFoglio(null)}>
-          <div className="absolute inset-0 bg-black/20" />
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute inset-x-3 bottom-[calc(140px+env(safe-area-inset-bottom))] overflow-hidden rounded-[18px] bg-white shadow-[0_12px_40px_rgba(0,0,0,.18)]"
-          >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={foglio === "azioni" ? "Nuova operazione" : "Profilo e altro"}
+          className="fixed inset-0 z-50 flex items-end lg:hidden"
+        >
+          <div className="anim-velo absolute inset-0 bg-black/30" onClick={() => setFoglio(null)} />
+          <div className="anim-sale relative max-h-[85dvh] w-full overflow-y-auto overscroll-contain rounded-t-[22px] bg-white pb-[max(12px,env(safe-area-inset-bottom))]">
+            <div className="flex items-center gap-3 px-5 pb-3 pt-4">
+              {foglio === "azioni" ? (
+                <h2 className="flex-1 text-[20px] font-semibold tracking-[-0.01em]">Nuova operazione</h2>
+              ) : (
+                <>
+                  <span className={`${avatarCls} size-11 text-[16px]`}>{initials(me.name).slice(0, 1)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[17px] font-semibold">{me.name}</span>
+                    <span className="block text-[14px] text-muted">{me.role === "ADMIN" ? "Amministratore" : "Crew"}</span>
+                  </span>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Chiudi"
+                onClick={() => setFoglio(null)}
+                className="-mr-1.5 grid size-11 shrink-0 place-items-center"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-velo text-slate">
+                  <IconClose width={16} height={16} />
+                </span>
+              </button>
+            </div>
             {foglio === "azioni" ? (
-              <>
-                <p className="px-4 pb-2 pt-3.5 text-[12px] font-medium text-muted2">Nuova operazione</p>
-                {AZIONI_RAPIDE.map((a) => (
-                  <Link key={a.href} href={a.href} className="flex items-center gap-3 border-t border-line2 px-4 py-3">
-                    <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent">
-                      <a.icon width={18} height={18} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold">{a.label}</span>
-                      <span className="block text-[12px] text-muted">{a.sotto}</span>
-                    </span>
-                    <IconChevron width={16} height={16} className="text-muted2" />
-                  </Link>
-                ))}
-              </>
+              AZIONI_RAPIDE.map((a) => (
+                <Link
+                  key={a.href}
+                  href={a.href}
+                  onClick={() => setFoglio(null)}
+                  className="flex items-center gap-3.5 border-t border-line2 px-5 py-3.5 active:bg-fondo"
+                >
+                  <span className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
+                    <a.icon width={20} height={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold">{a.label}</span>
+                    <span className="block text-[14px] text-muted">{a.sotto}</span>
+                  </span>
+                  <IconChevron width={16} height={16} className="text-muted2" />
+                </Link>
+              ))
             ) : (
               <>
-                <div className="flex items-center gap-3 px-4 py-3.5">
-                  <span className={`${avatarCls} size-10 text-[14px]`}>
-                    {initials(me.name).slice(0, 1)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold">{me.name}</span>
-                    <span className="block text-[13px] text-muted">{me.role === "ADMIN" ? "Amministratore" : "Crew"}</span>
-                  </span>
-                </div>
-                {[
-                  { href: "/scansiona", label: "Scansiona bolla", icon: IconScan },
-                  { href: "/aggiungi", label: "Aggiungi articolo", icon: IconPlus },
-                  ...(me.role === "ADMIN" ? [{ href: "/impostazioni", label: "Impostazioni", icon: IconSettings }] : []),
-                ].map((v) => (
-                  <Link key={v.href} href={v.href} className="flex items-center gap-3 border-t border-line2 px-4 py-3 text-[14px] font-medium">
-                    <v.icon width={18} height={18} className="text-accent" />
-                    {v.label}
+                {me.role === "ADMIN" && (
+                  <Link href="/impostazioni" onClick={() => setFoglio(null)} className={voceFoglio}>
+                    <IconSettings width={20} height={20} className="text-accent" />
+                    Impostazioni
                   </Link>
-                ))}
+                )}
                 <button
+                  type="button"
                   onClick={() => {
                     setFoglio(null);
                     setProfileOpen(true);
                   }}
-                  className="flex w-full items-center gap-3 border-t border-line2 px-4 py-3 text-left text-[14px] font-medium"
+                  className={voceFoglio}
                 >
-                  <IconUser width={18} height={18} className="text-accent" />
+                  <IconUser width={20} height={20} className="text-accent" />
                   Modifica profilo
                 </button>
-                <button
-                  onClick={logout}
-                  disabled={loggingOut}
-                  className="flex w-full items-center gap-3 border-t border-line2 px-4 py-3 text-left text-[14px] font-medium text-danger"
-                >
-                  <IconLogout width={18} height={18} />
+                <button type="button" onClick={logout} disabled={loggingOut} className={`${voceFoglio} !text-danger`}>
+                  <IconLogout width={20} height={20} />
                   Esci
                 </button>
-                <p className="border-t border-line2 px-4 py-2 text-center text-[10px] tracking-wide text-muted2/70">
+                <p className="border-t border-line2 px-5 pt-3 text-center text-[12px] text-muted2">
                   powered by <span className="font-semibold">GAM Solution</span>
                 </p>
               </>

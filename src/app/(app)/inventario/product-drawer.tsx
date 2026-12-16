@@ -166,11 +166,11 @@ export function ProductDrawer({
   const tipologie = suggerimenti.tipologie[form.categoria] ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto overscroll-contain bg-fondo shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={product.prodotto}>
+      <div className="anim-velo absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="anim-entra relative flex h-full w-full max-w-[860px] flex-col overflow-y-auto overscroll-contain bg-fondo shadow-2xl">
         {/* Testata */}
-        <div className="sticky top-0 z-10 bg-white">
+        <div className="sticky top-0 z-10 bg-white pt-[env(safe-area-inset-top)]">
           <div className={`flex items-start justify-between gap-3 px-5 py-4 sm:px-7 ${ui.testata}`}>
             <div className="min-w-0">
               <p className="text-[14px] text-muted">
@@ -188,7 +188,7 @@ export function ProductDrawer({
             <button
               onClick={onClose}
               aria-label="Chiudi"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-velo text-slate transition hover:bg-velo2"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-velo lg:size-9 text-slate transition hover:bg-velo2"
             >
               <IconClose width={18} height={18} />
             </button>
@@ -435,7 +435,7 @@ export function ProductDrawer({
         </div>
 
         {/* Salva */}
-        <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-line bg-white/85 px-5 py-3.5 backdrop-blur-xl sm:px-7">
+        <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-line bg-white/85 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3.5 backdrop-blur-xl sm:px-7">
           {dirty && (
             <button onClick={() => setForm(product)} className={ui.btnSecondario}>
               Annulla

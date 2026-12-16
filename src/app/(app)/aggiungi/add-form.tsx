@@ -8,7 +8,7 @@ import { IconSpinner, IconCheck } from "@/components/icons";
 import { Gruppo, PageHeader, Stato, statoArticolo, ui } from "@/components/ui";
 
 const inputCls =
-  "min-h-11 w-full min-w-0 border-0 bg-transparent text-right text-[15px] text-ink outline-none placeholder:text-muted2";
+  "min-h-11 w-full min-w-0 border-0 bg-transparent text-right text-[16px] lg:text-[15px] text-ink outline-none placeholder:text-muted2";
 const NUOVA = "__nuova__";
 
 export function AddForm({
