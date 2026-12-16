@@ -206,7 +206,7 @@ async function inCoda(chatId: string, aspetta: boolean, lavoro: () => Promise<vo
 // Parole che fanno di un messaggio un discorso, anche se contiene quantità:
 // "erano 3 coca non 2", "sono arrivate 6 campari", "quante pils abbiamo?"
 const DISCORSO =
-  /\?|(?<!\p{L})(non|no|era|erano|invece|anzi|scusa|scusate|sbagliat\p{L}*|errore|corregg\p{L}*|intend\p{L}*|sarebbe|significa|vuol|annull\p{L}*|togli\p{L}*|rimett\p{L}*|aggiung\p{L}*|arrivat\p{L}*|caric\p{L}*|consegn\p{L}*|rest\p{L}*|riman\p{L}*|rimast\p{L}*|abbiamo|ce ne|ne ho|quant\p{L}*|ricord\p{L}*|sempre|bot)(?!\p{L})/iu;
+  /\?|(?<!\p{L})(non|no|era|erano|invece|anzi|scusa|scusate|sbagliat\p{L}*|errore|corregg\p{L}*|intend\p{L}*|sarebbe|significa|vuol|annull\p{L}*|togli\p{L}*|rimett\p{L}*|aggiung\p{L}*|arrivat\p{L}*|caric\p{L}*|consegn\p{L}*|rest\p{L}*|riman\p{L}*|rimast\p{L}*|abbiamo|ce ne|ne ho|quant\p{L}*|ricord\p{L}*|sempre|bot|nessun\p{L}*|finit[oaie]|rinomin\p{L}*|chiama\p{L}*|crea|creare|creami|elimin\p{L}*|cancell\p{L}*|modific\p{L}*|cambi(?:a|are|ami|ato)|prezz[oi]|costa(?:no)?|scorta|fornitore|fattur[ae]|boll[ae])(?!\p{L})/iu;
 
 /** true = solo una lista di consumi nuovi: la legge comprendiMessaggio, che è più rapido e ha tutto il catalogo. */
 async function eListaPulita(m: TgMessage, chatId: string, testo: string): Promise<boolean> {
@@ -220,7 +220,7 @@ async function eListaPulita(m: TgMessage, chatId: string, testo: string): Promis
   const sospese = await prisma.telegramRiga.count({
     where: {
       stato: { in: ["SALTATA", "IN_ATTESA", "NON_CAPITA"] },
-      messaggio: { chatId, annullato: false, createdAt: { gte: new Date(Date.now() - 12 * 3600 * 1000) } },
+      messaggio: { chatId, annullato: false, createdAt: { gte: new Date(Date.now() - 72 * 3600 * 1000) } },
     },
   });
   return sospese === 0;
@@ -283,9 +283,9 @@ Scrivete nel gruppo cosa avete consumato, una voce per riga:
 <code>12 san pell
 3 aperol
 coca zero x6</code>
-Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco. Con «↩️ Annulla» si disfa tutto.
+Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco; se non è nessuno di quelli, scrivetemi il nome. Con «↩️ Annulla» si disfa tutto.
 
-<b>Parlatemi normalmente</b>: «il monsignore è l'alta langa», «erano 3 non 2», «sono arrivate 6 di Campari», «quante pils abbiamo?». Correggo, cerco e rispondo.
+<b>Parlatemi normalmente</b>: «il monsignore è l'alta langa», «erano 3 non 2», «sono arrivate 6 di Campari», «quante pils abbiamo?», «il Campari ora costa 14,50», «crea l'articolo…», «cosa c'era nell'ultima fattura?». Correggo, cerco e rispondo.
 <b>Imparo</b>: ogni correzione me la ricordo. Potete anche dirmi «ricordati che un cartone di prosecco sono 6 bottiglie».
 
 <b>Bolle e fatture</b>: mandate una foto (dritta e leggibile) o il PDF. Potete mandare anche più fatture insieme: capisco da solo quali pagine vanno insieme. Le leggo, le abbino al magazzino e vi chiedo qui, con i pulsanti, solo le righe di cui non sono sicuro. Ogni risposta la ricordo.`;
@@ -555,7 +555,7 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
         `Hai scritto <b>«${escapeHtml(r.termine)}»</b> (${q}). ${quale}\n` +
         cand.map((cp) => `• ${escapeHtml(cp.prodotto)} <i>— in magazzino ${fmt(cp.quantita)}</i>`).join("\n") +
         conf +
-        `\n<i>Tocca il prodotto giusto: ne scarico ${q} e la prossima volta lo riconosco da solo.</i>`,
+        `\n<i>Tocca il prodotto giusto: ne scarico ${q} e la prossima volta lo riconosco da solo. Se non è nessuno di questi, scrivetemi qui il nome giusto.</i>`,
     );
     for (const cp of cand)
       tastiera.push([{ text: `✅ ${cp.prodotto}`.slice(0, 64), callback_data: `r:${r.id}:${cp.id}` }]);

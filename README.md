@@ -89,6 +89,9 @@ il magazzino si scarica da solo. Il bot risponde col riepilogo
 - **Agente** (`src/lib/telegram-agente.ts`): tutto ciò che non è una lista pulita va a un agente Claude che
   conosce la conversazione e gli scarichi recenti. Capisce spiegazioni («il monsignore è…»), correzioni
   («erano 3 non 2»), merce arrivata, conteggi e domande sulle giacenze; tace se si parla d'altro.
+- **Permessi dell'agente**: legge tutto il magazzino e le bolle; registra, corregge e annulla movimenti; crea,
+  modifica ed elimina articoli (eliminare è definitivo: una copia resta solo nei log del server). Non tocca
+  utenti, password e impostazioni.
 - **Memoria** (`src/lib/telegram-memoria.ts`): conversazione (6 mesi), regole dette dal gruppo
   («ricordati che…») e lezioni salvate a ogni correzione. Regole e lezioni si usano anche per leggere le liste.
 - Modello dell'agente: `ANTHROPIC_MODEL_AGENTE` (predefinito `claude-sonnet-5-5`). Se l'AI è ferma
