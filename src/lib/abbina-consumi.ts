@@ -6,6 +6,7 @@
 
 import { articoloUnificato, trovaUnificato } from "@/lib/unificati";
 import { prisma } from "@/lib/prisma";
+import { ricordiPerAI } from "@/lib/telegram-memoria";
 import { aiConfigurata, aiErrorMessage, generaJSON } from "@/lib/ai";
 import {
   abbinaLocale,
@@ -246,12 +247,12 @@ export type RigaCompresa = RigaConsumo & {
 
 const SYSTEM_COMPRENDI = `Sei il magazziniere esperto di un bar/ristorante italiano (cocktail bar con cucina). I ragazzi scrivono nel gruppo cosa hanno CONSUMATO nel turno, di fretta, con soprannomi, abbreviazioni, errori di battitura e frasi libere. Devi capire il messaggio come lo capirebbe un collega e abbinare ogni prodotto al CATALOGO.
 
-Ricevi: il CATALOGO numerato (indice<TAB>prodotto | categoria | unità), i prodotti che il locale consuma più spesso (con quante volte), i soprannomi GIÀ CONFERMATI dai ragazzi (valgono come verità) e il MESSAGGIO.
+Ricevi: il CATALOGO numerato (indice<TAB>prodotto | categoria | unità), i prodotti che il locale consuma più spesso (con quante volte), i soprannomi GIÀ CONFERMATI dai ragazzi (valgono come verità), le REGOLE DEL LOCALE e gli ERRORI GIÀ CORRETTI (se ci sono) e il MESSAGGIO.
 
 LETTURA DEL MESSAGGIO
 - Ogni prodotto consumato è una "voce". Una riga può contenere più voci ("2 coca e 3 sprite", "coca 2, fanta 1"); una voce può stare su più righe solo se è evidente.
 - Quantità: numeri ("12", "x6", "6x", "2,5"), parole ("una", "due", "mezza" = 0.5, "un paio" = 2). Se manca la quantità ma è chiaro che è stato consumato un prodotto, qta = 1 e quantita_dubbia = true.
-- Imballi: "bt", "busta", "latta", "pz"… non fanno parte del nome. Se parlano di cartoni/casse/confezioni ("1 ct prosecco", "cassa birra") la quantità in pezzi non è certa: se il numero di pezzi è scritto ("cassa da 24") usa quei pezzi, altrimenti metti la quantità scritta e quantita_dubbia = true.
+- Imballi: "bt", "busta", "latta", "pz"… non fanno parte del nome. Se parlano di cartoni/casse/confezioni ("1 ct prosecco", "cassa birra") la quantità in pezzi non è certa: se il numero di pezzi è scritto ("cassa da 24") usa quei pezzi, altrimenti, se una REGOLA DEL LOCALE dice quanti pezzi contiene, convertila; altrimenti metti la quantità scritta e quantita_dubbia = true.
 - Numeri che sono formato e non quantità: "coca 33" = Coca Cola 33 cl (qta 1, quantita_dubbia = true), "san pell 50" = 50 cl. "12 san pell da 50" = 12 pezzi da 50 cl.
 - Ignora saluti, nomi, orari, commenti ("buonanotte", "ho chiuso io", "manca il ghiaccio"): mettili in "ignorate" solo se sembrano poter essere un prodotto non capito; il resto scartalo e basta.
 - Correzioni nel testo ("no scusate 3 non 2") valgono: usa il valore corretto.
@@ -259,6 +260,8 @@ LETTURA DEL MESSAGGIO
 ABBINAMENTO
 - Soprannomi: "san pell" = San Pellegrino, "coca"/"cocha" = Coca Cola, "lemon" = Lemonsoda, "kulmbaker" = Kulmbacher, "feever tree" = Fever-Tree, "philadhelfia" = Philadelphia… Errori di battitura e parole attaccate sono normali.
 - I SOPRANNOMI GIÀ CONFERMATI sono la regola: se il termine coincide (anche al plurale o con l'imballo) usa quel prodotto con confidenza alta.
+- Gli ERRORI GIÀ CORRETTI insegnano anche per i casi simili (stesso produttore, stesso modo di abbreviare): non ripeterli.
+- Il tipo di prodotto deve coincidere: se il messaggio dice una marca, un formato o un tipo che nel catalogo non c'è, NON ripiegare su un articolo diverso che gli somiglia (altra marca, altro colore, altro vitigno): idx null. Un articolo sbagliato è peggio di uno non trovato.
 - Pensa al contesto: in un turno "panna" è la panna da cucina/montare, "pils" la birra del locale, "tonic" l'acqua tonica più usata. A parità preferisci i prodotti consumati più spesso.
 - Formati diversi dello stesso prodotto (25 cl / 50 cl / 75 cl, lattina / vetro): se il messaggio non lo dice scegli il formato consumato più spesso, metti gli altri formati in "alternative" e abbassa la confidenza (massimo 0.75) SOLO se anche gli altri formati sono consumati spesso.
 - "nome" = copia ESATTA del nome del prodotto scelto (serve a verificare l'indice); null se idx è null.
@@ -320,7 +323,7 @@ export async function comprendiMessaggio(
   if (!aiConfigurata()) return ripiego();
 
   const da = new Date(Date.now() - 120 * 24 * 3600 * 1000);
-  const [prodotti, aliasRows, frequenti] = await Promise.all([
+  const [prodotti, aliasRows, frequenti, ricordi] = await Promise.all([
     prisma.product.findMany({
       select: { id: true, prodotto: true, categoria: true, unita: true },
       orderBy: [{ prodotto: "asc" }, { id: "asc" }],
@@ -336,6 +339,7 @@ export async function comprendiMessaggio(
       orderBy: { _count: { productId: "desc" } },
       take: 150,
     }),
+    ricordiPerAI(),
   ]);
   if (prodotti.length === 0) return ripiego();
 
@@ -383,6 +387,7 @@ export async function comprendiMessaggio(
           testo:
             (piuUsati.length ? `PRODOTTI CONSUMATI PIÙ SPESSO (indice<TAB>prodotto<TAB>scarichi negli ultimi 4 mesi):\n${piuUsati.join("\n")}\n\n` : "") +
             (esempi.length ? `SOPRANNOMI GIÀ CONFERMATI DAI RAGAZZI:\n${esempi.join("\n")}\n\n` : "") +
+            ricordi +
             `MESSAGGIO:\n"""\n${testo}\n"""`,
         },
       ],

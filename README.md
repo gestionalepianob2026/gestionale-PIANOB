@@ -84,9 +84,15 @@ I ragazzi scrivono nel gruppo Telegram cosa hanno consumato (`12 san pell`,
 il magazzino si scarica da solo. Il bot risponde col riepilogo
 (`✅ 12 × San Pellegrino (20 → 8)`, avviso se sotto scorta).
 
-- Scarico **automatico** solo se il prodotto è certo (soprannome già imparato,
-  nome inequivocabile; l'AI da sola non basta, suggerisce solo il pulsante giusto). Se ha un dubbio, mostra 2-3 pulsanti
-  con i prodotti possibili: un tocco scarica **e memorizza** il soprannome.
+- Il bot decide da solo e chiede solo se non ha quasi nessuna idea: in quel caso mostra 2-3 pulsanti
+  con i prodotti possibili, un tocco scarica **e memorizza** il soprannome.
+- **Agente** (`src/lib/telegram-agente.ts`): tutto ciò che non è una lista pulita va a un agente Claude che
+  conosce la conversazione e gli scarichi recenti. Capisce spiegazioni («il monsignore è…»), correzioni
+  («erano 3 non 2»), merce arrivata, conteggi e domande sulle giacenze; tace se si parla d'altro.
+- **Memoria** (`src/lib/telegram-memoria.ts`): conversazione (6 mesi), regole dette dal gruppo
+  («ricordati che…») e lezioni salvate a ogni correzione. Regole e lezioni si usano anche per leggere le liste.
+- Modello dell'agente: `ANTHROPIC_MODEL_AGENTE` (predefinito `claude-sonnet-5-5`). Se l'AI è ferma
+  (es. credito finito) le liste si leggono con le regole di base e il bot lo scrive nel gruppo.
 - Pulsante **↩️ Annulla scarico** (entro 24 ore): rimette tutto a posto.
 - Lo stesso messaggio non scarica mai due volte; scarichi simultanei di più
   persone non si sovrascrivono (la giacenza è bloccata durante l'aggiornamento).

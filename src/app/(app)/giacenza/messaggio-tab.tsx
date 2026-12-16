@@ -537,6 +537,8 @@ function DettaglioMessaggio({
 
 const STATI_RIGA: Record<string, { tono: TonoStato; testo: string } | undefined> = {
   APPLICATA: { tono: "ok", testo: "Scaricata" },
+  CARICATA: { tono: "ok", testo: "Caricata" },
+  CONTATA: { tono: "ok", testo: "Contata" },
   IN_ATTESA: { tono: "warn", testo: "In attesa" },
   SALTATA: { tono: "warn", testo: "Saltata" },
 };

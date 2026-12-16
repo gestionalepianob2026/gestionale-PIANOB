@@ -1,5 +1,6 @@
 // Bot Telegram: i ragazzi scrivono i consumi nel gruppo ("12 san pell") e il
-// magazzino si scarica da solo.
+// magazzino si scarica da solo. Le liste si leggono qui; tutto il resto
+// (correzioni, spiegazioni, domande, carichi) va all'agente in telegram-agente.ts.
 //
 // Regole di sicurezza (si scarica solo ciò che è CERTO):
 //  - il gruppo deve essere stato attivato con /attiva <codice>;
@@ -11,12 +12,17 @@
 //  - lo stesso messaggio non scarica mai due volte (chiave unica chat+messaggio).
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bloccaGiacenze } from "@/lib/giacenza";
 import { cercaProdotti, normalizzaTermine, parseMessaggio, pulisciTermine } from "@/lib/consumi";
 import { comprendiMessaggio } from "@/lib/abbina-consumi";
 import { eBolla, gestisciBolla, gestisciCallbackBolla, type TgMessaggioMedia } from "@/lib/telegram-bolle";
+import { aiProvider } from "@/lib/ai";
+import { eseguiAgente } from "@/lib/telegram-agente";
+import { annota, annotaBot, pulisciConversazione } from "@/lib/telegram-memoria";
+import { disfa, imparaSoprannome, muovi, STATI_FATTI } from "@/lib/telegram-operazioni";
 import { bloccoRimanente, registraFallimento } from "@/lib/rate-limit";
 import { codiceAttivazioneTelegram, usaInvitoTelegram } from "@/lib/impostazioni";
 import {
@@ -40,6 +46,7 @@ type TgMessage = {
   photo?: TgMessaggioMedia["photo"];
   document?: TgMessaggioMedia["document"];
   media_group_id?: string;
+  reply_to_message?: TgMessage;
   migrate_to_chat_id?: number; // il gruppo è diventato supergruppo: cambia ID
 };
 type TgChatMember = {
@@ -141,6 +148,27 @@ async function gestisciMessaggio(m: TgMessage): Promise<void> {
   const attivata = await prisma.telegramChat.updateMany({ where: { chatId }, data: { titolo } });
   if (attivata.count === 0) return;
 
+  const memo = {
+    chatId,
+    messageId: m.message_id,
+    testo,
+    mittente: nomeUtente(m.from),
+    rispondeA: m.reply_to_message?.message_id ?? null,
+  };
+
+  // L'agente serve per tutto ciò che non è una lista pulita. Senza le API di
+  // Claude resta il comportamento di base (solo liste).
+  if (aiProvider() === "anthropic" && !(await eListaPulita(m, chatId, testo))) {
+    if (!(await annota(memo))) return; // Telegram ha rimandato un messaggio già preso in carico
+    after(() => inCoda(chatId, true, () => conversa(m, chatId, testo)));
+    return;
+  }
+
+  await annota(memo);
+  await inCoda(chatId, false, () => scaricaLista(m, chatId, testo));
+}
+
+async function scaricaLista(m: TgMessage, chatId: string, testo: string): Promise<void> {
   try {
     await elaboraConsumi(m, chatId, testo);
   } catch (e) {
@@ -154,12 +182,111 @@ async function gestisciMessaggio(m: TgMessage): Promise<void> {
   }
 }
 
+// Le liste si elaborano in parallelo; l'agente aspetta che siano finite (e gli
+// agenti vanno uno alla volta), altrimenti "erano 3 non 2" scritto subito dopo
+// una lista arriverebbe prima dello scarico che vuole correggere.
+const lavori = new Map<string, Set<Promise<void>>>();
+
+async function inCoda(chatId: string, aspetta: boolean, lavoro: () => Promise<void>): Promise<void> {
+  const attivi = lavori.get(chatId) ?? new Set<Promise<void>>();
+  lavori.set(chatId, attivi);
+  const prima = aspetta ? [...attivi] : [];
+  const mio = (async () => {
+    await Promise.allSettled(prima);
+    await lavoro();
+  })();
+  attivi.add(mio);
+  try {
+    await mio;
+  } finally {
+    attivi.delete(mio);
+  }
+}
+
+// Parole che fanno di un messaggio un discorso, anche se contiene quantità:
+// "erano 3 coca non 2", "sono arrivate 6 campari", "quante pils abbiamo?"
+const DISCORSO =
+  /\?|(?<!\p{L})(non|no|era|erano|invece|anzi|scusa|scusate|sbagliat\p{L}*|errore|corregg\p{L}*|intend\p{L}*|sarebbe|significa|vuol|annull\p{L}*|togli\p{L}*|rimett\p{L}*|aggiung\p{L}*|arrivat\p{L}*|caric\p{L}*|consegn\p{L}*|rest\p{L}*|riman\p{L}*|rimast\p{L}*|abbiamo|ce ne|ne ho|quant\p{L}*|ricord\p{L}*|sempre|bot)(?!\p{L})/iu;
+
+/** true = solo una lista di consumi nuovi: la legge comprendiMessaggio, che è più rapido e ha tutto il catalogo. */
+async function eListaPulita(m: TgMessage, chatId: string, testo: string): Promise<boolean> {
+  if (m.reply_to_message || DISCORSO.test(testo)) return false;
+  const { righe, ignorate } = parseMessaggio(testo.slice(0, 4000));
+  if (righe.length === 0) return false;
+  if (righe.length >= 4) return ignorate.length <= righe.length;
+  if (ignorate.length > 0) return false;
+  // Poche voci mentre c'è qualcosa in sospeso: potrebbero spiegare quella voce
+  // ("3 Enrico Serafino Alta Langa" dopo un «monsignore» non trovato).
+  const sospese = await prisma.telegramRiga.count({
+    where: {
+      stato: { in: ["SALTATA", "IN_ATTESA", "NON_CAPITA"] },
+      messaggio: { chatId, annullato: false, createdAt: { gte: new Date(Date.now() - 12 * 3600 * 1000) } },
+    },
+  });
+  return sospese === 0;
+}
+
+/** Messaggio da capire nel suo contesto: lo gestisce l'agente. */
+async function conversa(m: TgMessage, chatId: string, testo: string): Promise<void> {
+  const r = m.reply_to_message;
+  try {
+    const esito = await eseguiAgente(
+      {
+        chatId,
+        messageId: m.message_id,
+        mittente: nomeUtente(m.from),
+        testo,
+        rispondeA: r ? { messageId: r.message_id, testo: r.text ?? r.caption ?? "", daBot: !!r.from?.is_bot } : null,
+      },
+      { registraLista: (lista) => elaboraConsumi(m, chatId, lista) },
+    );
+
+    if (esito.errore && !esito.risposta && !esito.listaInviata) {
+      // l'AI non risponde: una lista si registra comunque, il resto si segnala
+      // solo se la persona stava parlando proprio col bot
+      if (parseMessaggio(testo).righe.length > 0 && !DISCORSO.test(testo)) return await scaricaLista(m, chatId, testo);
+      if (r?.from?.is_bot || DISCORSO.test(testo))
+        await inviaMessaggio(chatId, `⚠️ Non riesco a rispondere. ${escapeHtml(esito.errore)}`, {
+          rispondiA: m.message_id,
+        });
+      return;
+    }
+
+    if (esito.risposta) {
+      const tastiera: Tastiera =
+        esito.registrato && !esito.listaInviata
+          ? [[{ text: "↩️ Annulla", callback_data: `u:${esito.registrato}` }]]
+          : [];
+      const inviato = await inviaMessaggio(chatId, esito.risposta, { rispondiA: m.message_id, tastiera });
+      await annotaBot(chatId, inviato, esito.risposta, { rispondeA: m.message_id, scaricoId: esito.registrato });
+    }
+    for (const id of esito.daAggiornare) await aggiornaRiepilogo(chatId, id);
+    await pulisciConversazione();
+  } catch (e) {
+    console.error("[telegram] agente fallito", e);
+  }
+}
+
+/** Riscrive il riepilogo già mandato, dopo che l'agente ne ha cambiato le righe. */
+async function aggiornaRiepilogo(chatId: string, scaricoId: string): Promise<void> {
+  const log = await prisma.telegramChatLog.findFirst({
+    where: { chatId, scaricoId, daBot: true, testo: { startsWith: "📦" } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!log) return;
+  const { testo, tastiera } = await costruisciRiepilogo(scaricoId);
+  await modificaMessaggio(chatId, log.messageId, testo, tastiera);
+}
+
 const AIUTO = `<b>Scarico consumi PIANO B</b>
 Scrivete nel gruppo cosa avete consumato, una voce per riga:
 <code>12 san pell
 3 aperol
 coca zero x6</code>
 Scarico io il magazzino e rispondo con il riepilogo. Se non sono sicuro di un prodotto vi chiedo di sceglierlo con un tocco. Con «↩️ Annulla» si disfa tutto.
+
+<b>Parlatemi normalmente</b>: «il monsignore è l'alta langa», «erano 3 non 2», «sono arrivate 6 di Campari», «quante pils abbiamo?». Correggo, cerco e rispondo.
+<b>Imparo</b>: ogni correzione me la ricordo. Potete anche dirmi «ricordati che un cartone di prosecco sono 6 bottiglie».
 
 <b>Bolle e fatture</b>: mandate una foto (dritta e leggibile) o il PDF. Potete mandare anche più fatture insieme: capisco da solo quali pagine vanno insieme. Le leggo, le abbino al magazzino e vi chiedo qui, con i pulsanti, solo le righe di cui non sono sicuro. Ogni risposta la ricordo.`;
 
@@ -228,21 +355,22 @@ type Decisione =
   | { tipo: "attesa"; candidati: string[] }
   | { tipo: "saltata" };
 
-async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Promise<void> {
+/** Legge una lista, la scarica e manda il riepilogo. Ritorna l'id del messaggio registrato (null = niente da registrare). */
+async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Promise<string | null> {
   // filtro rapido: senza nemmeno una cifra o una quantità a parole è chiacchiera
   const forseConsumi =
     parseMessaggio(testo.slice(0, 4000)).righe.length > 0 ||
     /(un[oa]?|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|mezz[oa]|paio)/i.test(testo);
-  if (!forseConsumi) return;
+  if (!forseConsumi) return null;
 
   const gia = await prisma.telegramMessaggio.findUnique({
     where: { chatId_messageId: { chatId, messageId: m.message_id } },
     select: { id: true },
   });
-  if (gia) return;
+  if (gia) return null;
 
   const capito = await comprendiMessaggio(testo.slice(0, 4000), parseMessaggio);
-  if (capito.righe.length === 0 && capito.ignorate.length === 0) return; // nessun prodotto nel messaggio
+  if (capito.righe.length === 0 && capito.ignorate.length === 0) return null; // nessun prodotto nel messaggio
   const abbinate = capito.righe.slice(0, MAX_RIGHE);
   const oltre = capito.righe.length - abbinate.length;
   const catalogo = await prisma.product.findMany({ select: { id: true, prodotto: true } });
@@ -284,7 +412,7 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
       for (const [i, r] of abbinate.entries()) {
         const d = decisioni[i];
         if (d.tipo === "auto" && giac.has(d.productId)) {
-          const mov = await scarica(tx, giac, d.productId, r.qta, `Telegram · ${mittente}`);
+          const mov = await muovi(tx, giac, d.productId, "SCARICO", r.qta, `Telegram · ${mittente}`);
           await tx.telegramRiga.create({
             data: {
               messaggioId: msg.id,
@@ -292,7 +420,7 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
               qta: r.qta,
               stato: "APPLICATA",
               productId: d.productId,
-              movimentoId: mov,
+              movimentoId: mov.id,
             },
           });
         } else {
@@ -322,27 +450,14 @@ async function elaboraConsumi(m: TgMessage, chatId: string, testo: string): Prom
     { timeout: 30_000, maxWait: 10_000 },
   );
 
-  const { testo: t, tastiera } = await costruisciRiepilogo(idMsg);
-  await inviaMessaggio(chatId, t, { rispondiA: m.message_id, tastiera });
-}
-
-/** Scarica `qta` dal prodotto (giacenza già bloccata). Ritorna l'id del movimento. */
-async function scarica(
-  tx: Prisma.TransactionClient,
-  giac: Map<string, number>,
-  productId: string,
-  qta: number,
-  note: string,
-): Promise<string> {
-  const qtaPrima = giac.get(productId) ?? 0;
-  const qtaDopo = Math.max(0, qtaPrima - qta);
-  const mov = await tx.movimento.create({
-    data: { productId, tipo: "SCARICO", quantita: qta, qtaPrima, qtaDopo, note },
-    select: { id: true },
-  });
-  await tx.product.update({ where: { id: productId }, data: { quantita: qtaDopo } });
-  giac.set(productId, qtaDopo);
-  return mov.id;
+  const riepilogo = await costruisciRiepilogo(idMsg);
+  const { tastiera } = riepilogo;
+  // se l'AI è ferma (es. credito finito) il gruppo deve saperlo: le liste si
+  // leggono ancora, ma si riconosce molto meno
+  const t = capito.messaggioAI ? `${riepilogo.testo}\n\n⚠️ <i>${escapeHtml(capito.messaggioAI)}</i>` : riepilogo.testo;
+  const inviato = await inviaMessaggio(chatId, t, { rispondiA: m.message_id, tastiera });
+  await annotaBot(chatId, inviato, t, { rispondeA: m.message_id, scaricoId: idMsg });
+  return idMsg;
 }
 
 // --- riepilogo con pulsanti --------------------------------------------------
@@ -392,7 +507,14 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
     const p = r.productId ? prod.get(r.productId) : undefined;
     const q = fmt(r.qta);
     const termine = escapeHtml(r.termine);
-    if (r.stato === "APPLICATA" && p) {
+    if ((r.stato === "CARICATA" || r.stato === "CONTATA") && p) {
+      applicate++;
+      const x = r.movimentoId ? mov.get(r.movimentoId) : undefined;
+      fatte.push(
+        `• ${r.stato === "CARICATA" ? `Caricati ${q}` : `Contati ${q}`} × ${escapeHtml(p.prodotto)}` +
+          (x ? ` <i>(${fmt(x.qtaPrima)} → ${fmt(x.qtaDopo)})</i>` : ""),
+      );
+    } else if (r.stato === "APPLICATA" && p) {
       applicate++;
       const x = r.movimentoId ? mov.get(r.movimentoId) : undefined;
       const giacenza = x ? ` <i>(${fmt(x.qtaPrima)} → ${fmt(x.qtaDopo)})</i>` : "";
@@ -412,7 +534,7 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
       nonCapite.push(`• ${termine}: messaggio troppo lungo, mandatele a parte`);
     } else if (r.stato !== "IN_ATTESA") {
       nonFatte.push(
-        `• ${q} × «${termine}» — ${r.candidati ? "saltato" : "non c'è in magazzino (se esiste, aggiungilo dal gestionale)"}`,
+        `• ${q} × «${termine}» — ${r.candidati ? "saltato" : "non lo trovo in magazzino"}`,
       );
     }
   }
@@ -441,10 +563,14 @@ async function costruisciRiepilogo(messaggioId: string): Promise<{ testo: string
     if (attesa.length > 1)
       blocchi.push(`<i>Dopo ti chiedo: ${attesa.slice(1).map((x) => `«${escapeHtml(x.termine)}»`).join(", ")}</i>`);
   }
-  if (nonFatte.length) blocchi.push(`⏭ <b>Non scaricato</b>\n${nonFatte.join("\n")}`);
+  if (nonFatte.length)
+    blocchi.push(
+      `⏭ <b>Non scaricato</b>\n${nonFatte.join("\n")}` +
+        (msg.annullato ? "" : "\n<i>Se ha un altro nome scrivetemelo qui: lo scarico io e me lo ricordo.</i>"),
+    );
   if (nonCapite.length)
     blocchi.push(
-      `🤔 <b>Non ho capito</b>\n${nonCapite.join("\n")}\nRiscrivili con quantità e prodotto, es. <code>2 coca zero</code>`,
+      `🤔 <b>Non ho capito</b>\n${nonCapite.join("\n")}\nSpiegatemelo pure a parole vostre.`,
     );
 
   const titolo = msg.annullato
@@ -497,17 +623,10 @@ async function gestisciCallback(cq: TgCallback): Promise<void> {
           if (!elencoCandidati(r.candidati).includes(b)) throw new Error("prodotto non proposto");
           const giac = await bloccaGiacenze(tx, [b]);
           if (!giac.has(b)) throw new Error("prodotto non trovato");
-          const mov = await scarica(tx, giac, b, r.qta, `Telegram · ${r.messaggio.mittente ?? ""}`);
-          await tx.telegramRiga.update({ where: { id: r.id }, data: { movimentoId: mov } });
+          const mov = await muovi(tx, giac, b, "SCARICO", r.qta, `Telegram · ${r.messaggio.mittente ?? ""}`);
+          await tx.telegramRiga.update({ where: { id: r.id }, data: { movimentoId: mov.id } });
           // scelta umana → si impara il soprannome per la prossima volta
-          // si memorizza senza la parola d'imballo: "bt aperol" vale anche per "aperol"
-          const termine = normalizzaTermine(pulisciTermine(r.termine).pulito);
-          if (termine && termine.length <= 80)
-            await tx.alias.upsert({
-              where: { termine },
-              create: { termine, productId: b },
-              update: { productId: b, usi: { increment: 1 } },
-            });
+          await imparaSoprannome(tx, r.termine, b);
           return "Scaricato e memorizzato ✅";
         },
         { timeout: 30_000, maxWait: 10_000 },
@@ -557,19 +676,9 @@ async function annulla(messaggioId: string, creato: Date): Promise<string> {
         where: { id: { in: righe.flatMap((r) => (r.movimentoId ? [r.movimentoId] : [])) } },
       });
       const giac = await bloccaGiacenze(tx, movimenti.map((x) => x.productId));
-      for (const x of movimenti) {
-        // si restituisce solo ciò che era stato davvero tolto (la giacenza non scende sotto 0)
-        const resa = Math.max(0, x.qtaPrima - x.qtaDopo);
-        if (giac.has(x.productId))
-          await tx.product.update({
-            where: { id: x.productId },
-            data: { quantita: (giac.get(x.productId) ?? 0) + resa },
-          });
-        giac.set(x.productId, (giac.get(x.productId) ?? 0) + resa);
-        await tx.movimento.delete({ where: { id: x.id } });
-      }
+      for (const x of movimenti) await disfa(tx, giac, x);
       await tx.telegramRiga.updateMany({
-        where: { messaggioId, stato: "APPLICATA" },
+        where: { messaggioId, stato: { in: STATI_FATTI } },
         data: { stato: "ANNULLATA" },
       });
       await tx.telegramRiga.updateMany({

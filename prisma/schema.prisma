@@ -193,3 +193,37 @@ model BozzaBolla {
   @@unique([chatId, messageId])
   @@unique([chatId, gruppoMedia])
 }
+
+// Memoria dell'agente Telegram: la conversazione del gruppo (persone e bot).
+// Serve a capire i messaggi che si riferiscono a quelli di prima ("quello è il
+// Monsignore") e a ritrovare cose dette settimane fa.
+model TelegramChatLog {
+  id        String   @id @default(cuid())
+  chatId    String
+  messageId Int
+  daBot     Boolean  @default(false)
+  mittente  String?
+  testo     String
+  rispondeA Int? // messaggio a cui risponde
+  scaricoId String? // riepilogo del bot: TelegramMessaggio di cui parla
+  createdAt DateTime @default(now())
+
+  @@unique([chatId, messageId])
+  @@index([chatId, createdAt])
+  @@index([scaricoId])
+}
+
+// Ciò che l'agente ha imparato e non deve più dimenticare:
+//  REGOLA  = detta dal gruppo ("1 cartone di prosecco = 6 bottiglie")
+//  LEZIONE = errore del bot corretto da una persona (si impara da solo)
+// Vale anche per leggere le liste, non solo in conversazione.
+model TelegramRicordo {
+  id        String   @id @default(cuid())
+  tipo      String   @default("REGOLA")
+  testo     String   @unique
+  autore    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tipo, updatedAt])
+}
